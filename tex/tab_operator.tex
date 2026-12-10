@@ -1,0 +1,11 @@
+\begin{table}[t]\centering\footnotesize
+\caption{Error of the operational matrices on the exact solution $E_\mu(-t^\mu)$ of $\D u=-u$: maximum of $|(\M u)_i-\D u(t_i)|$ over the nodes with $t_i\ge0.1$. The last columns give the amplification constant $\Lambda=\|\M\|_\infty$. Over all nodes the M\"untz--Legendre error with $N=24$ is at most $1.4\times10^{-10}$ for $\mu<1$ ($1.1\times10^{-9}$ for $\mu=1.5$), while L1 and L1-2 have errors between $0.2$ and $0.6$ at their first nodes.}\label{tab:operator}
+\resizebox{\textwidth}{!}{\begin{tabular}{lccccccc|ccc}\toprule
+ & \multicolumn{3}{c}{M\"untz--Legendre, $N$} & \multicolumn{2}{c}{L1, $K$} & \multicolumn{2}{c|}{L1-2, $K$} & \multicolumn{3}{c}{$\Lambda$}\\
+$\mu$ & 8 & 16 & 24 & 48 & 512 & 48 & 512 & ML 24 & L1 512 & L1-2 512\\\midrule
+0.3 & $2.7\times10^{-5}$ & $2.9\times10^{-10}$ & $1.1\times10^{-12}$ & $8.8\times10^{-4}$ & $1.8\times10^{-5}$ & $1.3\times10^{-4}$ & $1.7\times10^{-7}$ & $2.3\times10^{6}$ & $8.9\times10^{4}$ & $6.0\times10^{2}$\\
+0.5 & $3.0\times10^{-6}$ & $4.1\times10^{-14}$ & $7.7\times10^{-15}$ & $2.8\times10^{-3}$ & $8.1\times10^{-5}$ & $4.2\times10^{-4}$ & $9.8\times10^{-7}$ & $9.7\times10^{3}$ & $2.6\times10^{4}$ & $2.8\times10^{4}$\\
+0.7 & $1.4\times10^{-5}$ & $2.6\times10^{-11}$ & $2.0\times10^{-14}$ & $6.9\times10^{-3}$ & $3.2\times10^{-4}$ & $8.1\times10^{-4}$ & $3.1\times10^{-6}$ & $1.7\times10^{6}$ & $7.4\times10^{3}$ & $8.1\times10^{3}$\\
+$1/\sqrt2$ & $1.4\times10^{-5}$ & $1.3\times10^{-10}$ & $2.6\times10^{-14}$ & $7.0\times10^{-3}$ & $3.3\times10^{-4}$ & $7.9\times10^{-4}$ & $3.2\times10^{-6}$ & $3.2\times10^{6}$ & $7.1\times10^{3}$ & $7.8\times10^{3}$\\
+1.5 & $3.3\times10^{-4}$ & $1.9\times10^{-11}$ & $8.5\times10^{-11}$ & -- & -- & -- & -- & $3.1\times10^{7}$ & -- & --\\
+\bottomrule\end{tabular}}\end{table}

@@ -1,0 +1,829 @@
+\documentclass[3p]{elsarticle}
+
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx,booktabs,multirow}
+\usepackage{xcolor}
+\usepackage{algorithm,algpseudocode}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+% Float placement: allow tables/figures near their first reference
+% (same settings as the Lidstone-CD-KAN JCP manuscript).
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.6}
+\setcounter{totalnumber}{5}
+
+\newcommand{\M}{\mathbf{M}}
+\newcommand{\bu}{\mathbf{u}}
+\newcommand{\D}{D^{\mu}}
+\newcommand{\R}{\mathbb{R}}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\journal{Journal of Computational Physics}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{Exact M\"untz--Legendre operational matrices for fractional physics-informed neural networks}
+
+\author[aff1]{P.~Njionou Sadjang}
+\ead{pnjionou@yahoo.fr}
+\author[aff2]{H.~Donfack}
+\ead{hubertdonfack@yahoo.fr}
+\address[aff1]{University of Douala, National Higher Polytechnic School, Douala, Cameroon}
+\address[aff2]{University of Douala, Douala, Cameroon}
+
+\begin{abstract}
+Physics-informed neural networks (PINNs) evaluate differential operators on the network output by automatic differentiation, which does not apply to nonlocal fractional operators. Existing fractional PINNs therefore replace the fractional derivative by a low-order finite-difference discretisation. We propose instead an exact operational matrix built on the function space in which solutions of Caputo equations actually live: the M\"untz space spanned by the powers $t^{i+j\mu}$, augmented by the singular powers of the data. The operator is assembled once per order $\mu$ in the orthogonal M\"untz--Legendre basis, with the zeros of the M\"untz--Legendre polynomial $L_N$ as collocation nodes, in high precision, and stored in double precision. We prove that it is exact on the M\"untz space, that its nodes carry a Gauss-type quadrature exact on a space of dimension $2N$, and that its error is bounded by $(1+\Lambda_N)$ times a best simultaneous approximation error, where $\Lambda_N$ is the norm of the matrix. We prove an exact $L^2$ distance formula for the kept space, a Jackson-type truncation rate for the full exponent set and a Bernstein rate for the solution part, and certify $\Lambda_N$ in high precision for $N\le40$; a sup-norm rate for the kept space and a growth bound on $\Lambda_N$ remain open. The choice of nodes matters in practice: on the same space, square collocation on graded nodes fails catastrophically where square collocation at the zeros of $L_N$ succeeds, and least squares on Gauss nodes matches square collocation, so the failure is due to the nodes, not to oversampling. In 687 trainings and 126 identification searches (10 seeds or 10 noise draws per configuration in the main campaign), the M\"untz--Legendre PINN with 24 nodes matches or improves on PINNs built on the L1 and L1-2 schemes with up to 512 nodes for linear, nonlinear and singular Caputo equations, works for $1<\mu<2$ where these schemes are not defined, and is twice as accurate as the best of them on a time-fractional diffusion equation at a sixth of the cost per epoch. In two space dimensions it matches the best baseline at a tenth of the network evaluations. Without noise it identifies the order $\mu$ with a relative error near $10^{-4}$, 60--70 times smaller than with L1.
+\end{abstract}
+
+\begin{keyword}
+Caputo derivative \sep physics-informed neural networks \sep M\"untz--Legendre polynomials \sep operational matrix \sep fractional differential equations \sep inverse problems
+\MSC[2020]{65M70 \sep 65L60 \sep 26A33 \sep 33C47 \sep 68T07}
+\end{keyword}
+
+\end{frontmatter}
+
+
+\section{Introduction}\label{sec:intro}
+
+Physics-informed neural networks (PINNs) \cite{Raissi2019,Karniadakis2021} approximate the solution of a differential equation by a neural network trained to make the residual of the equation small at a set of collocation points. The derivatives in the residual are usually obtained by automatic differentiation (AD). For integer-order operators this is natural; for high orders it becomes expensive, which motivated Huang, Liu, Zhao and Fei \cite{Huang2025} to replace AD by Chebyshev spectral differentiation matrices applied to the network values on small subdomains (CD-PINN). The derivative then costs one matrix--vector product, independently of the depth and width of the network.
+
+For fractional operators AD is not available at all: the Caputo derivative of order $\mu$ is a weakly singular integral over the whole past. Fractional PINNs (fPINNs) \cite{Pang2019} therefore combine AD for the integer-order terms with a numerical discretisation of the fractional terms, and later work precomputed such discretisations as operational matrices to accelerate training \cite{Taheri2024}. These discretisations are finite-difference schemes of the L1 type \cite{Lin2007}, whose accuracy is limited by the weak singularity of the solutions at $t=0$ even on graded meshes \cite{Stynes2017}; they are defined for $0<\mu<1$, and higher-order variants such as L1-2 \cite{Gao2014} add accuracy but also delicacy.
+
+The singularity is, however, well understood. Solutions of Caputo equations with analytic data are, near $t=0$, convergent series in the powers $t^{i+j\mu}$ \cite{Lubich1985,Diethelm2010}. Spectral methods built on this structure---generalised Jacobi functions \cite{Chen2016}, poly-fractonomials \cite{Zayernouri2013} and M\"untz spectral methods \cite{ShenWang2016,Hou2018}---recover spectral accuracy for such solutions. The purpose of this paper is to bring this structure into the PINN framework in the simplest possible form: a fixed matrix $\M_N$ that maps the values of the network at $N$ nodes to the values of its Caputo derivative at the same nodes, and that is exact on the M\"untz space adapted to the equation.
+
+Our contributions are the following.
+\begin{enumerate}
+\item We construct $\M_N$ in the orthogonal M\"untz--Legendre basis \cite{Borwein1994,BorweinErdelyi1995,Milovanovic1999}, with the zeros of $L_N$ as nodes (Section~\ref{sec:operator}). The construction is done once per order, in 150-digit arithmetic, in a few seconds.
+\item We prove exactness on the M\"untz space, a Gauss-type quadrature property of the nodes, and an error bound $(1+\Lambda_N)E_N(u)$ with $\Lambda_N=\|\M_N\|_\infty$ (Section~\ref{sec:theory}). We also observe that $\M_N$ depends only on the space and the nodes, not on the basis, so that the improvement we observe over a least-squares variant on graded nodes is due to the nodes: at Gauss nodes, square and least-squares collocation are indistinguishable (Section~\ref{sec:numerics}).
+\item We describe the resulting PINN for Caputo ordinary differential equations, for a time-fractional diffusion equation (with a Chebyshev matrix in space, as in CD-PINN), and for the identification of the order $\mu$ (Section~\ref{sec:pinn}).
+\item We compare it with PINNs built on the L1 and L1-2 schemes in 687 trainings and 126 identification searches, with 10 seeds or 10 noise draws per configuration in the main campaign (Section~\ref{sec:numerics}), and we report the approaches we tried and discarded (Appendix~\ref{app:discarded}).
+\end{enumerate}
+The code and the raw results are publicly available in the public code repository (see the data availability statement).
+
+\section{Preliminaries}\label{sec:prelim}
+
+\subsection{Caputo derivative and regularity}
+For $\mu>0$, $m=\lceil\mu\rceil$, and $u$ smooth enough on $(0,1]$, the Caputo derivative is
+\[
+\D u(t)=\frac{1}{\Gamma(m-\mu)}\int_0^t (t-s)^{m-\mu-1}u^{(m)}(s)\,ds.
+\]
+On powers it acts diagonally:
+\begin{equation}\label{eq:power}
+\D t^{\lambda}=\begin{cases}\dfrac{\Gamma(\lambda+1)}{\Gamma(\lambda+1-\mu)}\,t^{\lambda-\mu}, & \lambda\notin\{0,1,\dots,m-1\},\ \lambda>m-1,\\[2mm] 0, & \lambda\in\{0,1,\dots,m-1\}.\end{cases}
+\end{equation}
+For $D^\mu u=f(t,u)$ with $f$ analytic, the solution has, near $t=0$, an expansion $u(t)=\sum_{i,j\ge0}c_{ij}\,t^{i+j\mu}$ \cite{Lubich1985,Diethelm2010}. If the source term contains a power $t^{\beta}$, the powers $t^{\beta+i+j\mu}$ appear as well. We therefore work with exponent sets of the form
+\begin{equation}\label{eq:exponents}
+\Lambda(\mu;B)=\{\,b+i+j\mu:\ b\in B,\ i,j\in\mathbb{N}_0\,\},\qquad B=\{0\}\cup\{\text{singular exponents of the data}\}.
+\end{equation}
+
+\subsection{Weighted Jacobi functions}
+The classical formula \cite{Askey1975}
+\begin{equation}\label{eq:askey}
+{}_{-1}I^{\mu}\bigl[(1+x)^{\beta}P_n^{(\alpha,\beta)}(x)\bigr]=\frac{\Gamma(n+\beta+1)}{\Gamma(n+\beta+\mu+1)}(1+x)^{\beta+\mu}P_n^{(\alpha-\mu,\beta+\mu)}(x)
+\end{equation}
+and its Caputo counterpart, valid for $\beta>\lceil\mu\rceil-1$,
+\begin{equation}\label{eq:askeyD}
+\D\bigl[(1+x)^{\beta}P_k^{(0,\beta)}(x)\bigr]=\frac{\Gamma(k+\beta+1)}{\Gamma(k+\beta-\mu+1)}(1+x)^{\beta-\mu}P_k^{(\mu,\beta-\mu)}(x),
+\end{equation}
+were our starting point. We checked \eqref{eq:askey} on 288 parameter sets and \eqref{eq:askeyD} on 120, against direct quadrature in 30-digit arithmetic; the largest relative discrepancies, $1.9\times10^{-10}$ and $2.0\times10^{-10}$, are those of the quadrature. Formula \eqref{eq:askeyD} is the continuous counterpart of the parameter-shift (``scaling'') laws for fractional differences of discrete and $q$-orthogonal families obtained by the first author and coworkers \cite{NjionouFracDiscrete,NjionouFracQ}. A single weight, however, captures only one family of powers; the M\"untz construction below captures all of \eqref{eq:exponents}.
+
+\subsection{M\"untz--Legendre polynomials}
+Let $0=\lambda_0<\lambda_1<\dots$ be real, and denote by $\Lambda_N$ the span of $t^{\lambda_0},\dots,t^{\lambda_{N-1}}$. The M\"untz--Legendre polynomials \cite{Borwein1994,BorweinErdelyi1995} are
+\begin{equation}\label{eq:ML}
+L_n(t)=\sum_{k=0}^{n}c_{n,k}\,t^{\lambda_k},\qquad c_{n,k}=\frac{\prod_{j=0}^{n-1}(\lambda_k+\lambda_j+1)}{\prod_{j=0,\,j\ne k}^{n}(\lambda_k-\lambda_j)},
+\end{equation}
+and satisfy $\int_0^1 L_nL_m\,dt=\delta_{nm}/(1+2\lambda_n)$. Their numerical evaluation requires care because the coefficients $c_{n,k}$ alternate and grow \cite{Milovanovic1999}; we evaluate them in 150-digit arithmetic. We checked the orthogonality numerically: for $\mu=0.7$, $|\langle L_2,L_3\rangle|<10^{-150}$, and $(1+2\lambda_3)\|L_3\|^2=1$ to working precision.
+
+\section{The M\"untz--Legendre operational matrix}\label{sec:operator}
+
+\begin{definition}
+Given an exponent set $\lambda_0<\dots<\lambda_N$ taken in increasing order from \eqref{eq:exponents}, let $t_1<\dots<t_N$ be the zeros of $L_N$ in $(0,1)$. Let $V_{ij}=\sqrt{1+2\lambda_j}\,L_j(t_i)$ and $W_{ij}=\sqrt{1+2\lambda_j}\,(\D L_j)(t_i)$, $i=1,\dots,N$, $j=0,\dots,N-1$, the entries of $W$ being computed termwise from \eqref{eq:power}. The \emph{M\"untz--Legendre operational matrix} is $\M_N=WV^{-1}$.
+\end{definition}
+
+\begin{remark}[Selection of exponents]\label{rem:gap}
+Exponents of $\Lambda(\mu;B)$ can be arbitrarily close to each other when $\mu$ is irrational or when $B$ has several elements. As two exponents merge, $t^{\lambda}$ and $t^{\lambda+\varepsilon}$ become collinear (their confluent limit is $t^{\lambda}\log t$), and the conditioning of $V$ and the norm of $\M_N$ deteriorate. We keep all integers and drop a non-integer exponent closer than $\delta=0.1$ to one already kept. For $\mu=1/\sqrt2$ with the extra exponent $1/3$, this rule reduced the maximum derivative error of a least-squares variant of the operator ($48$ graded nodes) from $0.16$ to $2\times10^{-5}$ in our tests; for $\mu=1/\sqrt2$ the exponents spanning $\Lambda_{24}$ have minimal spacing $0.121$. The exponent $\lambda_{24}=5$, which defines $L_{24}$ and its zeros, lies $0.050$ from $7\mu\approx4.950$. Both are kept because integers are exempt from the spacing rule, so the kept set can contain gaps below $\delta$. The same gap occurs in $\Lambda_N$ for every $N\ge25$. Minimal spacings of the spanning exponents at $N=24$ are $0.1$ ($\mu=0.3,0.7$), $0.5$ ($\mu=0.5,1.5$) and $0.121$ ($\mu=1/\sqrt2$). Some dropped exponents sit at a displayed gap of exactly $0.1$ and are decided by floating-point rounding.
+\end{remark}
+
+\begin{algorithm}[t]
+\caption{Construction of $\M_N$ (once per order $\mu$)}\label{alg:build}
+\begin{algorithmic}[1]
+\Require order $\mu$, data exponents $B$, size $N$, precision (we use 150 digits)
+\State $\lambda_0<\dots<\lambda_N$: smallest elements of $\Lambda(\mu;B)$, with the spacing rule of Remark~\ref{rem:gap}
+\State compute $c_{n,k}$ from \eqref{eq:ML}, $0\le k\le n\le N$
+\State locate the $N$ sign changes of $L_N$ on a logarithmic grid of $(10^{-30},1)$ and refine them by the Illinois method
+\State assemble $V$ and $W$ using \eqref{eq:power}; compute $\M_N=WV^{-1}$
+\State round $\M_N$ and the nodes to double precision
+\end{algorithmic}
+\end{algorithm}
+
+\section{Analysis}\label{sec:theory}
+
+\begin{proposition}\label{prop:zeros}
+$L_N$ has exactly $N$ zeros in $(0,1)$, all simple. Consequently $V$ is invertible and $\M_N$ is well defined.
+\end{proposition}
+\begin{proof}
+A nonzero element of $\Lambda_{N+1}$ has at most $N$ positive zeros counted with multiplicity, by Descartes' rule of signs for generalised polynomials; in particular $\Lambda_N$ and $\Lambda_{N+1}$ are Haar spaces on $(0,1)$. Suppose $L_N$ changes sign at only $k<N$ points $s_1<\dots<s_k$ of $(0,1)$. Since $\Lambda_N$ is a Haar space of dimension $N>k$, there is $p\in\Lambda_N$ whose sign changes in $(0,1)$ occur exactly at $s_1,\dots,s_k$; then $L_Np$ has constant sign and is not identically zero, so $\int_0^1L_Np\,dt\ne0$, contradicting $L_N\perp\Lambda_N$. Hence $L_N$ has at least $N$ sign changes, so exactly $N$ zeros, all simple. Interpolation in the Haar space $\Lambda_N$ at $N$ distinct points is unisolvent, so $V$ is invertible.
+\end{proof}
+
+\begin{theorem}[Exactness]\label{thm:exact}
+For every $v\in\Lambda_N$, $(\M_N\,v(\mathbf t))_i=(\D v)(t_i)$, $i=1,\dots,N$, where $v(\mathbf t)=(v(t_1),\dots,v(t_N))^{\top}$.
+\end{theorem}
+\begin{proof}
+Write $v=\sum_ja_j\sqrt{1+2\lambda_j}L_j$. Then $v(\mathbf t)=Va$ and $\D v(\mathbf t)=Wa$ by linearity and \eqref{eq:power}, so $\M_Nv(\mathbf t)=WV^{-1}Va=\D v(\mathbf t)$.
+\end{proof}
+
+\begin{remark}[Basis independence]\label{rem:basis}
+If $\Phi$ is any basis of $\Lambda_N$, the matrices $V_\Phi=VC$ and $W_\Phi=WC$ for an invertible $C$, and $W_\Phi V_\Phi^{-1}=WV^{-1}$. Thus $\M_N$ depends only on the space $\Lambda_N$ and on the nodes. The orthogonal basis matters for the \emph{numerical} assembly of $\M_N$, and the zeros of $L_N$ matter as the \emph{choice of nodes}. This distinction is essential for reading Section~\ref{sec:numerics}.
+\end{remark}
+
+\begin{theorem}[Gauss-type quadrature]\label{thm:quad}
+Let $w\in\R^N$ be the interpolatory weights of $\Lambda_N$ at the zeros of $L_N$, i.e.\ $\sum_iw_ip(t_i)=\int_0^1p\,dt$ for all $p\in\Lambda_N$. Then
+\[
+\sum_{i=1}^Nw_if(t_i)=\int_0^1f(t)\,dt\qquad\text{for all } f\in\Lambda_N\oplus L_N\Lambda_N ,
+\]
+a linear space of dimension $2N$.
+\end{theorem}
+\begin{proof}
+For $f=p+L_Nq$ with $p,q\in\Lambda_N$, the quadrature gives $\int p$ because $L_N(t_i)=0$, and $\int_0^1f=\int_0^1p$ because $L_N\perp\Lambda_N$. The sum is direct since $L_Nq$ vanishes at the $N$ nodes while a nonzero $p\in\Lambda_N$ cannot.
+\end{proof}
+
+We verified Theorem~\ref{thm:quad} for $\mu=0.7$, $N=12$ in 100-digit arithmetic: the largest error over $f=L_Nt^{\lambda_j}$, $j<N$, is $1.3\times10^{-91}$, while the error on $t^{\lambda_N+1/2}$, which lies outside the exactness space, is $2.3\times10^{-13}$. All weights were positive (the smallest is $4.7\times10^{-4}$); we have not proved positivity in general. Theorem~\ref{thm:quad} shows that the PINN loss $\frac1N\sum_ir(t_i)^2$ at these nodes is an equal-weight version of a Gauss-type rule for $\int_0^1r^2$.
+
+\begin{theorem}[Error bound]\label{thm:bound}
+Let $\Lambda_N=\|\M_N\|_\infty=\max_i\sum_j|(\M_N)_{ij}|$. For $u$ with $u,\D u\in C[0,1]$,
+\[
+\max_{1\le i\le N}\bigl|(\M_Nu(\mathbf t))_i-\D u(t_i)\bigr|\le(1+\Lambda_N)\,E_N(u),\qquad E_N(u)=\inf_{v\in\Lambda_N}\max\bigl(\|u-v\|_\infty,\|\D(u-v)\|_\infty\bigr).
+\]
+\end{theorem}
+\begin{proof}
+For $v\in\Lambda_N$, Theorem~\ref{thm:exact} gives $\M_Nu(\mathbf t)-\D u(\mathbf t)=\M_N(u-v)(\mathbf t)-\D(u-v)(\mathbf t)$, whose entries are bounded by $\Lambda_N\|u-v\|_\infty+\|\D(u-v)\|_\infty$. Take the infimum over $v$.
+\end{proof}
+
+\begin{corollary}[Sensitivity of the residual]\label{cor:sens}
+If the network values at the nodes are perturbed by $\boldsymbol\delta$, the computed fractional derivative changes by at most $\Lambda_N\|\boldsymbol\delta\|_\infty$.
+\end{corollary}
+
+Corollary~\ref{cor:sens} is the practical content of Theorem~\ref{thm:bound}: a PINN never reproduces the solution exactly, and its error at the nodes is amplified by at most $\Lambda_N$ in the residual. Since $\Lambda_N$ grows with $N$ (Table~\ref{tab:operator}) while $E_N$ decreases, $N$ should be the smallest size for which $E_N$ is below the optimisation error of the network; this is why $N=24$ is used throughout, and why $N=32$ gave larger errors than $N=24$ on the diffusion problem at $\mu=0.7$ (Appendix~\ref{app:discarded}).
+
+\begin{remark}[Choice of nodes]\label{rem:nodes}
+By Remark~\ref{rem:basis}, operators on the same space differ only through
+their nodes and, for least-squares variants, through the oversampling. On the
+time-fractional diffusion test of Section~\ref{sec:pde} ($\mu=0.7$, $N=24$),
+we tested the $2\times2$ design of square versus least-squares collocation
+against Gauss versus graded nodes, on the same space $\Lambda_{24}$. Square
+collocation at the $24$ graded nodes
+$t_k=((1-\cos(\pi k/24))/2)^{1/\mu}$, $k=1,\dots,24$, fails catastrophically
+(median maximum error $2.9\times10^{-1}$ over 3 seeds, against
+$2.8\times10^{-4}$ at the zeros of $L_{24}$ over 10 seeds); the same holds
+for the graded mesh $t_k=(k/24)^{(2-\mu)/\mu}$ ($3.3\times10^{-1}$) and for
+the denominator-$23$ variant $t_k=((1-\cos(\pi k/23))/2)^{1/\mu}$,
+$k=0,\dots,23$ ($2.3\times10^{-1}$). The reason is the amplification
+constant: for square collocation on graded nodes,
+$\Lambda_N=1.7\times10^{15}$, against $1.7\times10^{6}$ at the zeros of
+$L_{24}$, so that in double precision the operator is not even exact on $\Lambda_{24}$ (the largest entry of $\M_NV-W$ over the rows $t_i>0$ is $6.3\times10^{-2}$, $V$ and $W$ the matrices of the orthonormal basis functions $\varphi_j$ and their Caputo derivatives) and Corollary~\ref{cor:sens} does
+separate the two node sets, in the opposite direction from what we had
+conjectured. Least squares on the $48$ graded nodes
+$t_k=((1-\cos(\pi k/47))/2)^{1/\mu}$ is worse than square Gauss collocation
+but not catastrophic, and its accuracy depends on the exponent selection:
+median maximum error $2.3\times10^{-3}$ over 10 seeds with the spacing rule
+of Remark~\ref{rem:gap} ($\Lambda_N=1.1\times10^{6}$), against
+$3.1\times10^{-2}$ without it ($\Lambda_N=4.6\times10^{6}$); the figure of
+$1.4\times10^{-2}$ with two of three trainings failing quoted in the
+previous version of this remark is the no-spacing-rule variant on seeds
+$0$--$2$ only. The decisive cell is least squares on the $48$ zeros of
+$L_{48}$: it has the same rank deficiency as the graded least-squares
+operators (rank $23$, kernel of dimension $25$, against rank $23$ and a
+one-dimensional kernel, the constants, for square collocation) and the
+same oversampling factor, yet it matches square Gauss collocation
+(median maximum error $2.8\times10^{-4}$ over 10 seeds,
+$\Lambda_N=3.9\times10^{5}$). Rank deficiency and oversampling therefore
+do not cause the failure on graded nodes; node placement does, and for
+square collocation it acts through $\Lambda_N$. What $\Lambda_N$ alone
+does not explain is the residual gap between the two graded
+least-squares variants and square Gauss collocation at comparable
+$\Lambda_N$; the distribution of the residual rows remains open. Table~\ref{tab:nodes} summarises the six cells.
+\end{remark}
+
+\input{tab_nodes.tex}
+
+
+Two estimates would complete Theorem~\ref{thm:bound}: a Jackson-type rate
+for $E_N(u)$ and a bound on the growth of $\Lambda_N$. We prove a crude bound on $\Lambda_N$, an exact $L^2$ distance formula for the kept set, a Bernstein rate for the $u$-part in sup norm, and a Jackson-type rate in sup norm for the full exponent set without the spacing rule; the joint sup-norm rate for the space actually used is supported by the numerical evidence of Proposition~\ref{prop:interp}. The two open problems are
+stated precisely in Corollary~\ref{cor:gap}.
+
+\begin{lemma}[Moment formula]\label{lem:moment}
+For $\lambda\ge0$,
+\begin{equation}\label{eq:moment}
+\int_0^1t^\lambda L_n(t)\,dt=
+\frac{\prod_{j<n}(\lambda-\lambda_j)}{\prod_{j\le n}(\lambda+\lambda_j+1)}.
+\end{equation}
+In particular $L_n(1)=1$.
+\end{lemma}
+\begin{proof}
+By \eqref{eq:ML}, $\int_0^1t^\lambda L_n=\sum_kc_{n,k}/(\lambda+\lambda_k+1)$.
+Consider
+$R(z)=\prod_{j<n}(z+\lambda_j+1)/\bigl[(z+\lambda+1)\prod_{j\le n}(z-\lambda_j)\bigr]$.
+Its residues at $z=\lambda_k$ are $c_{n,k}/(\lambda+\lambda_k+1)$; its
+residue at $z=-\lambda-1$ is
+$-\prod_{j<n}(\lambda-\lambda_j)/\prod_{j\le n}(\lambda+\lambda_j+1)$;
+its residue at $\infty$ is $0$ since $zR(z)\to0$. The sum of all residues
+is $0$, giving \eqref{eq:moment}. The same argument applied to
+$\prod_{j<n}(z+\lambda_j+1)/\prod_{j\le n}(z-\lambda_j)$, whose residue at
+$\infty$ is $-1$, gives $\sum_kc_{n,k}=1$, i.e.\ $L_n(1)=1$.
+\end{proof}
+
+\begin{lemma}[Gamma ratio]\label{lem:gamma}
+For $x\ge0$ the ratio $\Gamma(x+1)/\Gamma(x+1-\mu)$ is increasing in $x$
+and satisfies $\Gamma(x+1)/\Gamma(x+1-\mu)\le(x+1)^\mu$.
+\end{lemma}
+\begin{proof}
+The logarithmic derivative is $\psi(x+1)-\psi(x+1-\mu)>0$ since the
+digamma function $\psi$ is increasing. The bound is Gautschi's inequality:
+the logarithm of the ratio is $\int_{x+1-\mu}^{x+1}\psi(t)\,dt$, and
+$\psi(t)<\log t$ (DLMF 5.11.2), so it is $<\mu\log(x+1)$.
+\end{proof}
+
+\begin{lemma}[Counting]\label{lem:counting}
+Assume $B=\{0\}$, i.e.\ the exponents are $\{i+j\mu:i,j\ge0\}$. Let $m=\min(1,\mu)$. Then $\lambda_{N-1}\ge\sqrt{mN}-1$.
+\end{lemma}
+\begin{proof}
+The $N$ exponents $\lambda_0,\dots,\lambda_{N-1}$ are distinct elements
+of $\{i+j\mu:i,j\ge0\}$ not exceeding $\lambda_{N-1}$, and there are at
+most $(\lambda_{N-1}+1)(\lambda_{N-1}/\mu+1)$ such pairs. Since
+$\lambda_{N-1}/\mu+1\le(\lambda_{N-1}+1)/m$ (as $m\le\mu$ and $m\le1$),
+$N\le(\lambda_{N-1}+1)^2/m$, whence the claim.
+\end{proof}
+
+\begin{lemma}[Growth of $E_\mu$]\label{lem:Emu}
+Let $\mu\ge0.3$. For all $\rho\ge0$,
+$E_\mu(\rho)\le K_\mu e^{3\rho^{1/\mu}}$ with $K_\mu=(4e/\mu+8)e^2$.
+Moreover $E_\mu(\rho)\le e^{3\rho^{1/\mu}}$ for $1\le\rho\le20$ (verified
+numerically in 50-digit arithmetic; the constant $2$ in the exponent
+fails for $\mu=0.3$).
+\end{lemma}
+\begin{proof}
+Write $a=\rho^{1/\mu}$. For $k\ge1$,
+$\Gamma(\mu k+1)\ge(\mu k/e)^{\mu k}$ (Stirling's lower bound
+$\Gamma(x+1)\ge(x/e)^x$), so the $k$-th term of $E_\mu(\rho)$ is at most
+$(ae/\mu k)^{\mu k}$. For $\mu k\ge2ea$ this is $\le2^{-\mu k}$, whose sum
+is $\le6$; for $\mu k<2ea$ it is $\le e^a$ (the maximum of $(ae/x)^x$ is
+$e^a$ at $x=a$), and there are at most $2ea/\mu$ such terms. With the
+$k=0$ term, $E_\mu(\rho)\le1+(2ea/\mu+1)e^a+6\le(2ea/\mu+8)e^a$.
+For $a\ge2$ one has $2ea/\mu+8\le e^{2a}$ (checked at $a=2$ for
+$\mu\ge0.3$, and $e^{2a}$ grows faster than linearly), hence
+$E_\mu(\rho)\le e^{3a}$; for $a<2$, $E_\mu(\rho)\le E_\mu(2^\mu)\le K_\mu$.
+\end{proof}
+
+\begin{theorem}[$\Lambda_N$ bound]\label{thm:LambdaBound}
+Assume $B=\{0\}$. Let $\delta>0$ be the minimal spacing of the kept exponents
+$\lambda_0,\dots,\lambda_{N-1}$ and $\lambda_{\max}=\lambda_{N-1}$. Then
+\begin{equation}\label{eq:LambdaCrude}
+\Lambda_N\le\|V^{-1}\|_\infty\,(\lambda_{\max}+1)^\mu\,S_N,
+\end{equation}
+where $S_N=\sum_{j=0}^{N-1}\sqrt{1+2\lambda_{\max}}\,(j+1)((2\lambda_{\max}+1)/\delta)^j$.
+\end{theorem}
+\begin{proof}
+$\Lambda_N=\|WV^{-1}\|_\infty\le\|W\|_\infty\|V^{-1}\|_\infty$.
+From \eqref{eq:ML},
+$|c_{j,k}|\le((2\lambda_{\max}+1)/\delta)^j$: the numerator of $c_{j,k}$
+is a product of $j$ factors each $\le2\lambda_{\max}+1$, the denominator
+a product of $j$ factors each $\ge\delta$. By Lemma~\ref{lem:gamma},
+$\Gamma(\lambda_k+1)/\Gamma(\lambda_k+1-\mu)\le(\lambda_{\max}+1)^\mu$,
+and every term surviving in $\D L_j$ has $\lambda_k\ge\mu$ (the terms with $\lambda_k\in\{0,\dots,\lceil\mu\rceil-1\}$ vanish for the Caputo derivative), hence $t^{\lambda_k-\mu}\le1$ on $(0,1]$. (For $B$ containing an exponent $\beta<\mu$, the same proof gives the bound with an extra factor $t_1^{-(\mu-\beta)}$, $t_1$ the smallest node.) Thus
+$|(\D L_j)(t)|\le(j+1)((2\lambda_{\max}+1)/\delta)^j(\lambda_{\max}+1)^\mu$,
+and summing over $j$ with $\sqrt{1+2\lambda_j}\le\sqrt{1+2\lambda_{\max}}$
+gives the bound on $\|W\|_\infty$.
+\end{proof}
+
+\begin{remark}\label{rem:crude}
+The bound \eqref{eq:LambdaCrude} is honest but extremely loose: at
+$N=24$ it gives $10^{46.0}$ ($\mu=0.3$), $10^{41.3}$ ($\mu=0.5$),
+$10^{50.6}$ ($\mu=0.7$), $10^{47.3}$ ($\mu=1/\sqrt2$), $10^{42.8}$
+($\mu=1.5$), against the true values $2.3\times10^{6}$,
+$9.7\times10^{3}$, $1.7\times10^{6}$, $3.2\times10^{6}$,
+$3.1\times10^{7}$ (Proposition~\ref{prop:certified}) — an overestimate
+by $10^{35}$--$10^{44}$. The loss is in the coefficient bound
+$|c_{j,k}|\le((2\lambda_{\max}+1)/\delta)^j$, which ignores the massive
+cancellations in the alternating sums defining $L_j$ and $W$. Any
+substantially better rigorous bound on $\Lambda_N$ would need a sharp
+estimate of the M\"untz--Legendre coefficients, of the Lebesgue constant
+of interpolation at the zeros of $L_N$ (computed on a grid for $N\le24$:
+values $5$--$61$, non-monotone in $N$), or of a Markov/Bernstein-type
+inequality for $\D$ on $\Lambda_N$.
+\end{remark}
+
+\begin{proposition}[Certified values of $\Lambda_N$]\label{prop:certified}
+Computed from the original code in 150-digit arithmetic (Algorithm~\ref{alg:build}),
+with the residual certificate $\|VX-I\|_\infty\le2.2\times10^{-149}$
+for the computed approximate inverse $X$ of $V$ (Neumann series), the
+values of $\Lambda_N=\|\M_N\|_\infty$ are:
+
+\begin{center}
+\begin{tabular}{c|ccccc}
+$N$ & $\mu=0.3$ & $\mu=0.5$ & $\mu=0.7$ & $\mu=1/\sqrt2$ & $\mu=1.5$\\
+\hline
+8  & $1.14\times10^{3}$ & $2.58\times10^{2}$ & $1.02\times10^{3}$ & $1.03\times10^{3}$ & $1.76\times10^{4}$\\
+16 & $9.10\times10^{4}$ & $2.48\times10^{3}$ & $7.65\times10^{4}$ & $9.45\times10^{4}$ & $1.85\times10^{6}$\\
+24 & $2.28\times10^{6}$ & $9.66\times10^{3}$ & $1.71\times10^{6}$ & $3.20\times10^{6}$ & $3.12\times10^{7}$\\
+32 & $2.86\times10^{7}$ & $2.56\times10^{4}$ & $2.17\times10^{7}$ & $6.43\times10^{7}$ & $2.41\times10^{8}$\\
+40 & $2.10\times10^{8}$ & $5.49\times10^{4}$ & $1.87\times10^{8}$ & $8.71\times10^{8}$ & $1.20\times10^{9}$
+\end{tabular}
+\end{center}
+In particular the values $\Lambda_{24}$ of Table~\ref{tab:operator} are
+reproduced to within $1\%$ ($2.28\times10^{6}$, $9.66\times10^{3}$,
+$1.71\times10^{6}$, $3.20\times10^{6}$, $3.12\times10^{7}$). The empirical
+growth law is dichotomous: when $\lambda_{N-1}\sim\sqrt N$
+($\mu=0.3,0.7,1/\sqrt2$), $\log_{10}\Lambda_N$ is linear in $\sqrt N$
+($-2.64+3.50\sqrt N$, $-2.72+3.47\sqrt N$, $-4.16+3.91\sqrt N$;
+least-squares fits on $N\ge8$, $R^2=0.998$, $0.999$, $1.000$); when
+$\lambda_{N-1}$ grows linearly in $N$ ($\mu=0.5,1.5$), $\Lambda_N$ is a
+power law in $N$ ($\Lambda_N\approx0.039\,N^{3.33}$,
+$\Lambda_N\approx2.0\times10^{-5}\,N^{6.92}$; $R^2=0.9999$, $0.9998$).
+These are fits over $N\in[8,40]$, not theorems, and are not claimed
+outside the computed range.
+\end{proposition}
+
+\begin{remark}[$\|V^{-1}\|_\infty=1$]\label{rem:Vinv}
+In all 45 computed cases ($N=4,\dots,40$, five values of $\mu$),
+$\|V^{-1}\|_\infty=1.0$ exactly in double precision, with the residual
+certificate of Proposition~\ref{prop:certified}. The mechanism is
+identified but not proved: row $0$ of $V^{-1}$ is the Gauss-type
+quadrature weight vector $w$ of Theorem~\ref{thm:quad} ($w^TV=e_0^\top$,
+since $\sum_iw_i\sqrt{1+2\lambda_j}L_j(t_i)
+=\sqrt{1+2\lambda_j}\,\delta_{j0}$); the weights are positive and sum
+to $1$ (checked for $N=8,24$; smallest weight $1.9\times10^{-8}$), so
+row $0$ of $|V^{-1}|$ sums to exactly $1$, while every other row sums
+to $0.79$--$0.95$. A proof that $\|V^{-1}\|_\infty=1$ would presumably go
+through positivity of the weights plus a sharp estimate of
+$\sum_iw_i|\varphi_j(t_i)|$, $\varphi_j=\sqrt{1+2\lambda_j}L_j$; it is
+not given here, and Theorem~\ref{thm:LambdaBound} is stated with the
+factor $\|V^{-1}\|_\infty$ left explicit for that reason.
+\end{remark}
+
+We now turn to $E_N(u)$ for the solution class
+$u=\sum_{i,j\ge0}c_{ij}t^{i+j\mu}$ with geometrically decaying coefficients
+$|c_{ij}|\le C\rho^{i+j}$, $\rho<1$; in particular
+$u=E_\mu(-t^\mu)=\sum_{k\ge0}(-1)^kt^{\mu k}/\Gamma(\mu k+1)$ satisfies
+this with $\rho=e^{-\mu/2}$, by Stirling's bound
+$\Gamma(\mu k+1)\ge(\mu k/e)^{\mu k}$. Let $M=\max(1,\mu)$,
+$m=\min(1,\mu)$.
+
+\begin{theorem}[Jackson rate by truncation; full exponent set]\label{thm:JacksonTrunc}
+Let $\Lambda_N^{\mathrm{full}}$ be the space spanned by all powers
+$t^{i+j\mu}\le\lambda_{N-1}$ (no spacing rule) and
+$K=\lfloor\lambda_{N-1}/M\rfloor$. Then for $u$ as above there is
+$v\in\Lambda_N^{\mathrm{full}}$ with
+\begin{equation}\label{eq:trunc}
+\|u-v\|_\infty\le C\,\frac{(K+2)\rho^{K+1}}{(1-\rho)^2},\qquad
+\|\D(u-v)\|_\infty\le C(M+1)^\mu\,\rho^{K+1}(K+2)^{\mu+1}
+\frac{S_{\mu+1}}{1-\sqrt\rho},
+\end{equation}
+where $S_p=\sup_{s\ge0}(1+s)^pe^{-as}\le\max(1,(p/a)^pe^{a-p})$,
+$a=|\log\rho|/2$. By Lemma~\ref{lem:counting},
+$K\ge\lfloor(\sqrt{mN}-1)/M\rfloor$, so both bounds are at most
+$\mathrm{poly}(N)\exp(-c\sqrt N)$ with $c=|\log\rho|\sqrt m/M$.
+\end{theorem}
+\begin{proof}
+Take $v$ the truncation of the series to exponents in the full set.
+A tail term has $i+j\mu>\lambda_{N-1}$, hence
+$i+j\ge(i+j\mu)/M>K$; there are $\ell+1$ pairs $(i,j)$ with $i+j=\ell$. Thus
+$\|u-v\|_\infty\le C\sum_{\ell>K}(\ell+1)\rho^\ell$, and
+$\sum_{\ell>K}(\ell+1)\rho^\ell=\rho^{K+1}[(K+2)-(K+1)\rho]/(1-\rho)^2
+\le(K+2)\rho^{K+1}/(1-\rho)^2$. For the $D^\mu$-part,
+$\|\D t^{i+j\mu}\|_\infty\le(i+j\mu+1)^\mu\le(M+1)^\mu(\ell+1)^\mu$ by
+Lemma~\ref{lem:gamma}, so
+$\|\D(u-v)\|_\infty\le C(M+1)^\mu\sum_{\ell>K}(\ell+1)^{\mu+1}\rho^\ell$.
+Writing $\ell=K+1+s$,
+$\sum_{\ell>K}(\ell+1)^p\rho^\ell
+=\rho^{K+1}(K+2)^p\sum_{s\ge0}(1+s/(K+2))^p\rho^s
+\le\rho^{K+1}(K+2)^pS_p/(1-\sqrt\rho)$,
+since $(1+s/(K+2))^p\le(1+s)^p$ and $\rho^s=e^{-2as}$. The estimate of
+$S_p$ follows by maximising $(1+s)^pe^{-as}$ (maximum at $s=p/a-1$ if
+$p>a$, else at $s=0$).
+\end{proof}
+
+\begin{remark}\label{rem:fullset}
+Theorem~\ref{thm:JacksonTrunc} is proved for the \emph{full} set. The
+space $\Lambda_N$ used in the paper drops exponents closer than
+$\delta=0.1$ to one already kept, so the truncation approximant is not
+in $\Lambda_N$; the dropped terms (up to $17$ at $N=40$, $\mu=0.7$) are
+not covered by this argument, and crude ways of handling them (replacing
+a dropped power by its nearest kept neighbour) give an $N$-independent
+floor, since $\|t^\lambda-t^\kappa\|_\infty$ does not go to $0$ with $N$
+for fixed $|\lambda-\kappa|$. The dropped terms \emph{are} well
+approximated — Theorem~\ref{thm:JacksonL2} below shows why (the moment
+product $M_n(\lambda)$ contains the small factor $\lambda-\kappa$) — but
+a sup-norm proof for the kept set is not given here. A loose truncation
+bound that does apply to the kept set (tail plus dropped terms bounded
+by their coefficients) gives $(1+\Lambda_N)E_N\le4.6\times10^{5}$
+($\mu=0.3$, $N=24$) and $6.7\times10^{3}$ ($\mu=0.7$, $N=24$), and it
+grows with $N$ for $\mu=0.3,0.7,1/\sqrt2$: valid, but too weak to show
+decay. Only for $\mu=0.5$ and $1.5$ does it decay ($9.9\times10^{-5}$
+and $6.7\times10^{-2}$ at $N=24$).
+\end{remark}
+
+\begin{theorem}[$L^2$ distance formula; kept set]\label{thm:JacksonL2}
+Let $\nu_j=\lambda_j-\mu$ for $\lambda_j\ge\mu$, so that
+$\D\Lambda_N$ is the span of $t^{\nu_0},\dots,t^{\nu_{N'-1}}$ with
+$N'=\#\{j<N:\lambda_j\ge\mu\}$, and let $M_n$, $M^\nu_n$ be the moment
+products of Lemma~\ref{lem:moment} for the $\lambda$- and $\nu$-systems.
+For $u=E_\mu(-t^\mu)$,
+\begin{equation}\label{eq:L2rate}
+\begin{aligned}
+\operatorname{dist}_2(u,\Lambda_N)^2
+&=\sum_{n\ge N}(1+2\lambda_n)
+\Bigl|\sum_{k\ge0}\frac{(-1)^kM_n(\mu k)}{\Gamma(\mu k+1)}\Bigr|^2,\\
+\operatorname{dist}_2(u,\D\Lambda_N)^2
+&=\sum_{n\ge N'}(1+2\nu_n)
+\Bigl|\sum_{k\ge0}\frac{(-1)^kM^\nu_n(\mu k)}{\Gamma(\mu k+1)}\Bigr|^2.
+\end{aligned}
+\end{equation}
+Evaluated numerically (log-domain iteration, $k$ up to $a_k<10^{-50}$,
+$n$ up to $N+800$; truncation error $\lesssim10^{-48}$), the distances
+decay spectrally, e.g.\ at $N=24$:
+$\operatorname{dist}_2(u,\Lambda_N)=1.2\times10^{-20}$,
+$\operatorname{dist}_2(u,\D\Lambda_N)=5.6\times10^{-19}$ ($\mu=0.3$);
+$2.4\times10^{-25}$, $3.5\times10^{-24}$ ($\mu=0.5$);
+$4.3\times10^{-19}$, $2.4\times10^{-17}$ ($\mu=0.7$);
+$2.5\times10^{-18}$, $3.0\times10^{-16}$ ($\mu=1/\sqrt2$);
+$6.1\times10^{-25}$, $1.9\times10^{-21}$ ($\mu=1.5$).
+Fits of $\log_{10}$ of the $D^\mu$ distance against $N$ ($N\ge8$) give
+slopes $-0.73$, $-1.16$, $-0.58$, $-0.64$, $-1.08$ per unit $N$
+($R^2=0.999$, $0.998$, $0.972$, $0.999$, $0.997$). The $D^\mu$ distance
+is larger than the $u$ distance throughout, by a factor $7$ to
+$\sim5.6\times10^{3}$.
+\end{theorem}
+\begin{proof}
+Parseval in the orthonormal bases $\varphi_n=\sqrt{1+2\lambda_n}L_n$
+(complete in $L^2(0,1)$ by M\"untz--Sz\'asz, since
+$\lambda_n<\mu(n+1)$ gives $\sum_n1/\lambda_n=\infty$; the same holds
+for the $\nu$-system), using Lemma~\ref{lem:moment} and uniform
+convergence of the Mittag-Leffler series on $[0,1]$ to pass the inner
+product through the sum:
+$\langle u,L_n\rangle=\sum_k(-1)^kM_n(\mu k)/\Gamma(\mu k+1)$, and
+$\operatorname{dist}_2(u,\Lambda_N)^2=\sum_{n\ge N}(1+2\lambda_n)
+|\langle u,L_n\rangle|^2$, similarly for $\D\Lambda_N$.
+\end{proof}
+
+\begin{remark}\label{rem:signs}
+The signs $(-1)^k$ in \eqref{eq:L2rate} are essential: the
+triangle-inequality bound
+\[
+\operatorname{dist}_2\le\sum_k|a_k|\operatorname{dist}_2(t^{\mu k})
+\]
+is valid but $10^{7}$--$10^{11}$ times larger (e.g.\ $\mu=0.3$, $N=24$:
+$1.59\times10^{-11}$ against the true $1.18\times10^{-20}$), because it
+discards the alternating-sign cancellation. The signed formula above is
+the sharp one.
+\end{remark}
+
+\begin{theorem}[Bernstein rate; $u$-part only]\label{thm:BernsteinML}
+Let $d=d_N$ be the largest integer with
+$\{0,\mu,\dots,d\mu\}\subset\Lambda_N$. For $u=E_\mu(-t^\mu)$ and every
+$\rho>1$ there is $v\in\Lambda_N$ with
+\begin{equation}\label{eq:bernstein}
+\|u-v\|_\infty\le\frac{2K_\mu e^{3\rho^{1/\mu}}\rho^{-d}}{\rho-1},
+\end{equation}
+with $K_\mu$ as in Lemma~\ref{lem:Emu} ($\mu\ge0.3$; and $K_\mu=1$ for $1\le\rho\le20$
+by the numerical verification there). Optimised over $\rho$, the bound
+is e.g.\ $3.9\times10^{2}$ ($\mu=0.3$, $d=10$), $1.9\times10^{-2}$
+($\mu=0.5$, $d=24$), $2.3\times10^{2}$ ($\mu=0.7$, $d=3$),
+$4.0\times10^{1}$ ($\mu=1/\sqrt2$, $d=7$), $2.5\times10^{-3}$
+($\mu=1.5$, $d=8$) at $N=24$.
+\end{theorem}
+\begin{proof}
+Write $u(t)=f(t^\mu)$ with $f(z)=E_\mu(-z)$ entire, and
+$g(x)=f((x+1)/2)$. The Chebyshev truncation of $g$ at degree $d$
+satisfies $\|g-p_d\|_\infty\le2M_\rho\rho^{-d}/(\rho-1)$ (Trefethen,
+\emph{Approximation Theory and Approximation Practice}, Thm.~8.2
+\cite{Trefethen2013}), where $M_\rho=\max_{E_\rho}|g|$ on the Bernstein
+ellipse. On $E_\rho$, $|s|\le\rho$ for $s=(x+1)/2$, and
+$|E_\mu(-s)|\le E_\mu(|s|)\le E_\mu(\rho)\le K_\mu e^{3\rho^{1/\mu}}$ by
+Lemma~\ref{lem:Emu}. Then $p_d(t^\mu)\in
+\operatorname{span}\{1,t^\mu,\dots,t^{d\mu}\}\subset\Lambda_N$.
+\end{proof}
+
+\begin{remark}\label{rem:bernstein}
+The bound \eqref{eq:bernstein} is useful only when $d_N$ grows with $N$:
+$d=N$ for $\mu=0.5$ and $d=1,3,4,5,7,8,9,11,13$ for $\mu=1.5$
+($N=4,\dots,40$), but $d$ saturates at $10$ for $\mu=0.3$ ($N\ge20$) and
+at $3$ for $\mu=0.7$ ($N\ge8$), because the spacing rule drops pure
+powers ($3.3$ for $\mu=0.3$; $2.8$ for $\mu=0.7$) and the chain of
+consecutive pure powers breaks. The bound covers the $u$-part only; it
+gives no control of $\|\D(u-v)\|_\infty$ for the same $v$, and the
+$D^\mu$ part is the dominant one in practice (Proposition~\ref{prop:interp}).
+\end{remark}
+
+\begin{proposition}[Joint sup-norm rate; numerical]\label{prop:interp}
+Let $v_N$ be the interpolant of $u=E_\mu(-t^\mu)$ in $\Lambda_N$ at the
+zeros of $L_N$ (monomial Vandermonde solve in 80-digit arithmetic,
+residuals $10^{-81}$--$10^{-73}$). The table below gives the maxima of $\|u-v_N\|_\infty$ and $\|\D(u-v_N)\|_\infty$ over a 599-point grid (log-spaced $10^{-6}$--$1$ plus uniform). These grid maxima are lower bounds on the true sup-norm errors of the interpolant, hence numerical evidence for the decay of $E_N(u)$ rather than certified upper bounds on it:
+
+\begin{center}
+\begin{tabular}{c|ccccc}
+$N$ & $\mu=0.3$ & $\mu=0.5$ & $\mu=0.7$ & $\mu=1/\sqrt2$ & $\mu=1.5$\\
+\hline
+8  & $5.9\times10^{-4}$ & $9.5\times10^{-5}$ & $5.1\times10^{-3}$ & $5.4\times10^{-3}$ & $3.1\times10^{-3}$\\
+12 & $2.4\times10^{-6}$ & $2.8\times10^{-8}$ & $4.8\times10^{-5}$ & $4.6\times10^{-5}$ & $2.0\times10^{-5}$\\
+16 & $1.1\times10^{-8}$ & $3.3\times10^{-12}$ & $7.4\times10^{-8}$ & $4.0\times10^{-7}$ & $4.1\times10^{-10}$\\
+24 & $5.3\times10^{-14}$ & $8.1\times10^{-21}$ & $2.0\times10^{-12}$ & $2.2\times10^{-11}$ & $8.9\times10^{-17}$\\
+32 & $7.6\times10^{-19}$ & $4.0\times10^{-30}$ & $3.9\times10^{-17}$ & $6.8\times10^{-15}$ & $4.8\times10^{-25}$
+\end{tabular}
+\end{center}
+These are maxima over the grid (a lower bound on the true sup-norm error
+of the interpolant); the maxima are attained at the smallest grid point
+$t=10^{-6}$ in almost all cases, and the $D^\mu$ part dominates throughout
+(by a factor $\sim50$ to $\sim10^{6}$ over the $u$-part). The values are
+consistent with Theorem~\ref{thm:JacksonL2}:
+$\operatorname{dist}_2\le\|\cdot\|_\infty$ holds in all 25 computed cases.
+\end{proposition}
+
+\begin{corollary}[The product $(1+\Lambda_N)E_N(u)$; honest gap]\label{cor:gap}
+With the \emph{proved} bounds alone — the crude bound
+\eqref{eq:LambdaCrude} on $\Lambda_N$, which grows like
+$\exp(O(N\log N))$, and the proved rates of
+Theorems~\ref{thm:JacksonTrunc} and~\ref{thm:BernsteinML}, which decay at
+best like $\exp(-c\sqrt N)$ — the product $(1+\Lambda_N)E_N(u)$ cannot
+be shown to tend to $0$; indeed the Bernstein $u$-part bound does not
+even decay for $\mu=0.3,0.7$ (saturated $d$), so
+$(1+\Lambda_N)\times$\eqref{eq:bernstein} grows
+($8.8\times10^{8}$, $4.0\times10^{8}$ at $N=24$). With the \emph{certified} $\Lambda_N$ of Proposition~\ref{prop:certified} and the $L^2$ distances of Theorem~\ref{thm:JacksonL2}, the product $(1+\Lambda_N)\operatorname{dist}_2(u,\D\Lambda_N)$ is $1.3\times10^{-12}$, $3.4\times10^{-20}$, $4.1\times10^{-11}$, $9.7\times10^{-10}$, $6.0\times10^{-14}$ at $N=24$ (and $10^{-15}$--$10^{-39}$ at $N=40$). Since $\operatorname{dist}_2\le E_N$ on $[0,1]$, this is only a necessary condition for $(1+\Lambda_N)E_N(u)$ to be small, not a bound on it. Using the grid values of Proposition~\ref{prop:interp} as estimates of $E_N(u)$ gives $1.2\times10^{-7}$, $7.8\times10^{-17}$, $3.4\times10^{-6}$, $7.0\times10^{-5}$, $2.8\times10^{-9}$ at $N=24$. These numbers are consistent with a decaying product, but a proof needs both open estimates below. A proved bound on the growth of $\Lambda_N$ and a proved joint sup-norm Jackson rate for the kept space remain open.
+\end{corollary}
+
+
+\begin{remark}[Rounding floor]\label{rem:floor}
+The operator errors in Table~\ref{tab:operator} at $N=24$ are at the
+double-precision rounding floor, not at the approximation floor: the
+ratio $\text{error}/(\Lambda_N\varepsilon)$,
+$\varepsilon=2.22\times10^{-16}$, is $0.03$--$0.54$ at $N\ge24$ for every
+$\mu$, and the error grows again at $N=40$ (e.g.\ $1.8\times10^{-8}$ for
+$\mu=0.3$; $5.1\times10^{-8}$ for $\mu=1.5$), consistent with
+$\Lambda_N\varepsilon$ rounding. The exact-arithmetic interpolant error
+(Proposition~\ref{prop:interp}) is far smaller, e.g.\ $8.1\times10^{-21}$
+for $\mu=0.5$, $N=24$, against the tabulated $1.2\times10^{-12}$.
+\end{remark}
+
+\section{Fractional PINNs with the M\"untz--Legendre operator}\label{sec:pinn}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.8\textwidth]{fig_architecture.png}
+\caption{Architecture. (a) Caputo ODE $\D u=F(t,u)$, $u(0)=1$: the network $g_\theta$ (3 hidden layers of 32 tanh units) receives $(t,t^\mu)$ at the zeros of $L_N$; the output is wrapped as $u_\theta=1+t^\mu g_\theta$ so that the initial condition holds exactly; the fractional derivative is the product $\M_N\bu_\theta$, without AD; the loss is the mean squared residual; AD is used only for the gradient with respect to $\theta$. (b) Time-fractional diffusion: the network receives $(x,t,t^\mu)$ on a tensor grid (zeros of $L_N$ in time, Chebyshev--Gauss--Lobatto points in space); $U=\sin\pi x+x(1-x)t^\mu g_\theta$ satisfies the initial and boundary conditions; both derivatives are matrix products. (c) Offline construction of $\M_N$ (Algorithm~\ref{alg:build}) and the properties of Section~\ref{sec:theory}; the constant quoted in (iii) is $\Lambda_{24}$ for $\mu=0.7$.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Ordinary differential equations}
+For $\D u=F(t,u)$ on $(0,1]$ with $u(0)=1$ (and $u'(0)=0$ when $1<\mu<2$), the trial function is
+\[
+u_\theta(t)=1+t^{\mu}g_\theta\bigl(t,t^{\mu}\bigr),
+\]
+where $g_\theta$ is a fully connected network with three hidden layers of 32 units and $\tanh$ activation (Figure~\ref{fig:arch}a). The factor $t^\mu$ enforces the initial conditions and gives the trial function the leading singular behaviour; the input $t^\mu$ lets the network represent the higher powers. When the data contain a further power $t^{\beta}$, $t^{\beta}$ is added to the inputs and $\beta$ to $B$. The loss is
+\[
+\mathcal L(\theta)=\frac1N\sum_{i=1}^N\bigl((\M_N\bu_\theta)_i-F(t_i,u_\theta(t_i))\bigr)^2,\qquad \bu_\theta=u_\theta(\mathbf t).
+\]
+Training uses Adam \cite{Kingma2014} for 10\,000 epochs with a learning rate decaying exponentially from $10^{-3}$ to $10^{-5}$, followed by three rounds of at most 500 L-BFGS iterations \cite{LiuNocedal1989} with strong Wolfe line search, all in double precision.
+
+\subsection{Time-fractional diffusion}\label{sec:pdeform}
+For $D_t^\mu u=u_{xx}$ on $(0,1)\times(0,1]$, $u(x,0)=\sin\pi x$, $u(0,t)=u(1,t)=0$, the trial function is $U=\sin\pi x+x(1-x)\,t^\mu g_\theta(x,t,t^\mu)$ on the tensor grid of the $N=24$ zeros of $L_N$ in time and $n_x=20$ Chebyshev--Gauss--Lobatto points in space. With $\mathbf U$ the $N\times n_x$ matrix of values and $\mathbf D_2$ the Chebyshev second-derivative matrix \cite{Trefethen2000}, the residual is $\mathbf R=\M_N\mathbf U-\mathbf U\mathbf D_2^{\top}$ at the interior points. No derivative in $t$ or $x$ uses AD. Training uses 6\,000 Adam epochs and two L-BFGS rounds.
+
+\subsection{Identification of the order}
+Given noisy observations $y_d$ of $u$ at points $t_d$, we define, for each candidate $\mu$, the trained loss
+\[
+J(\mu)=\min_\theta\Bigl[\frac1{n}\sum_d\bigl(u_\theta(t_d)-y_d\bigr)^2+\frac1N\sum_i\bigl((\M_N^{(\mu)}\bu_\theta)_i-F(t_i,u_\theta(t_i))\bigr)^2\Bigr],
+\]
+computed from a fixed initialisation (3\,000 Adam epochs and 300 L-BFGS iterations), and minimise $J$ over $\mu\in[0.2,0.95]$ by a bounded Brent search with tolerance $10^{-3}$. Each evaluation rebuilds $\M_N^{(\mu)}$, which takes 1--6 seconds.
+
+\section{Numerical experiments}\label{sec:numerics}
+
+\subsection{Set-up}
+We compare the M\"untz--Legendre matrix with $N=24$ (``ML\,24'') with operational matrices of the L1 scheme on the graded mesh $t_k=(k/(K-1))^{(2-\mu)/\mu}$ \cite{Lin2007,Stynes2017} and of the L1-2 scheme \cite{Gao2014}, which we implemented on the graded mesh $t_k=(k/(K-1))^{r}$, $r=\min((2-\mu)/\mu,3)$, with $K$ points. Grading L1-2 with $r=(3-\mu)/\mu$ produced first steps near $10^{-15}$ for $\mu\le0.5$ and errors up to $10^{2}$ from rounding; the capped grading was the most accurate of those we tried. All methods use the same network, inputs, trial function, optimiser and number of epochs; only the operator and its nodes differ. Every configuration in the main campaign is trained with 10 random initialisations (identification: 10 noise draws). The node experiment uses 10 seeds for its decisive cells and 3 seeds for the square-graded variants; the two-dimensional problem uses 3 seeds. Errors are maximum absolute errors against the exact solution on 1001 uniform points (ODEs) or a $101\times101$ grid (PDE). Times were measured on a two-core CPU, one thread per training. In total the main campaign comprises 614 forward trainings and 126 identification searches; the node experiment of Remark~\ref{rem:nodes} adds 49 trainings and the two-dimensional problem of Section~\ref{sec:pde2d} adds 24, for 687 forward trainings in all.
+
+\subsection{Accuracy of the operators}
+Table~\ref{tab:operator} reports the error of each matrix applied to the exact solution $E_\mu(-t^\mu)$ of $\D u=-u$. With 24 nodes, the M\"untz--Legendre matrix reaches errors between $10^{-10}$ and $10^{-14}$ for $t\ge0.1$ for every order, including irrational $\mu$ and $\mu=1.5$, and at most $1.4\times10^{-10}$ at all nodes for $\mu<1$; L1 and L1-2 with 512 points reach between $3\times10^{-4}$ and $2\times10^{-7}$ for $t\ge0.1$, and both have an error of order one at their first nodes, where the derivative of the solution is singular. The amplification constants of the finite-difference matrices are smaller, as Theorem~\ref{thm:bound} would allow: what distinguishes the M\"untz--Legendre matrix is that $E_N$ is many orders of magnitude smaller. At $N=24$ the M\"untz--Legendre errors are at the double-precision rounding floor $\Lambda_N\varepsilon$ (Remark~\ref{rem:floor}).
+
+\input{tab_operator.tex}
+
+\subsection{Caputo ordinary differential equations}
+Table~\ref{tab:ode} and Figure~\ref{fig:results}(a--h, k) summarise the forward problems: $\D u=-u$ (exact solution $E_\mu(-t^\mu)$) for $\mu\in\{0.3,0.5,0.7,1/\sqrt2,1.5\}$; the nonlinear equation $\D u+u^2=f$ with $f$ chosen so that the solution is again $E_\mu(-t^\mu)$; and $\D u+u^2=f$ with exact solution $u=1+t^{1/3}+\sin 2t$, whose singular power $t^{1/3}$ is not in $\Lambda(\mu;\{0\})$. For the last problem the input $t^{1/3}$ is given to every method and ML\,24 is used with $B=\{0\}$ and $B=\{0,1/3\}$.
+
+\input{tab_ode.tex}
+
+Three observations stand out. First, on the Mittag-Leffler problems ML\,24 and L1-2 with 512 points both reach the optimisation floor of the network, about $10^{-4}$ (the operator error on the exact solution is at most $1.4\times10^{-10}$ for $\mu<1$, Table~\ref{tab:operator}, so the floor is not due to the operator); ML\,24 does so with 21 times fewer nodes and half the cost per epoch, and it is more accurate at $\mu=0.3$. Second, for $\mu=1.5$ only ML\,24 applies, and it reaches $1.0\times10^{-5}$. Third, the exponent set must contain the singular powers of the data: with $B=\{0\}$ the error on the $t^{1/3}$ problem is $7.4\times10^{-2}$ for $\mu=0.5$, with $B=\{0,1/3\}$ it is $8.8\times10^{-5}$, four times smaller than the best baseline.
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{fig_results_forward.png}
+\caption{Maximum error of every training (dots; 10 seeds per configuration) and median (bar). ML: M\"untz--Legendre matrix at the 24 zeros of $L_{24}$ (``+1/3'': exponent $1/3$ added to $B$); L1, L1-2: operational matrices on graded meshes with $K$ points. (a--d) $\D u=-u$; (e--f) nonlinear problem; (g--h) solution $1+t^{1/3}+\sin2t$; (i--j) time-fractional diffusion; (k) $\mu=1.5$, where L1 and L1-2 are not defined; (l) median error against median time per Adam epoch for the diffusion problem.}
+\label{fig:results}
+\end{figure}
+
+\subsection{Time-fractional diffusion}\label{sec:pde}
+The exact solution is $u(x,t)=E_\mu(-\pi^2t^\mu)\sin\pi x$, computed in 60-digit arithmetic. Table~\ref{tab:pde} and Figure~\ref{fig:results}(i, j, l) show that ML\,24 is about twice as accurate as the best baseline (L1-2 with 256 points) at about one sixth of its cost per epoch, for both orders.
+
+\input{tab_pde.tex}
+
+\subsection{Two-dimensional time-fractional diffusion}\label{sec:pde2d}
+As a harder test of the cost claim, we consider the two-dimensional
+time-fractional diffusion equation
+\[
+\D u=u_{xx}+u_{yy}\quad\text{on }(0,1)^2\times(0,1],\qquad
+u(x,y,0)=\sin\pi x\sin\pi y,\qquad u=0\ \text{on }\partial(0,1)^2,
+\]
+whose exact solution is $u(x,y,t)=E_\mu(-2\pi^2t^\mu)\sin\pi x\sin\pi y$,
+since $\D E_\mu(-at^\mu)=-aE_\mu(-at^\mu)$. The trial function is
+$U=\sin\pi x\sin\pi y+x(1-x)y(1-y)\,t^\mu g_\theta(x,y,t,t^\mu)$, which
+satisfies the initial and all four boundary conditions exactly; the
+residual $\M_N\mathbf U-\mathbf U_{xx}-\mathbf U_{yy}$ is formed by matrix
+products along each axis of the tensor grid, and the loss is the mean
+squared residual over the interior points and the time rows $1:$ (the
+$t=0$ row is excluded, as in Section~\ref{sec:pde}). Everything else
+follows Section~\ref{sec:pde}: the same network ($3\times32$ tanh, here
+with the four inputs $x,y,t,t^\mu$), the same optimiser (6\,000 Adam
+epochs, two L-BFGS rounds), three seeds, and the maximum error measured
+on a $51\times51\times51$ uniform grid. The spatial grid is
+$12\times12$ Chebyshev--Gauss--Lobatto points: the spatial factor is a
+single Fourier mode, already resolved to $3.0\times10^{-6}$ by the
+Chebyshev second-derivative matrix at $n_x=12$ (against $6.9\times10^{-11}$
+at $n_x=16$), far below the optimisation error, and the cost ratios below
+do not depend on $n_x$.
+
+The two-dimensional solution is harder for every operator, not only in
+cost: its time factor decays with rate $2\pi^2$ rather than $\pi^2$, so
+its initial layer is steeper and its M\"untz coefficients
+$(-2\pi^2)^k/\Gamma(\mu k+1)$ decay more slowly. On the exact time factor,
+over the nodes with $t\ge0.1$, the ML matrix with $N=24$ has error
+$2.5\times10^{-4}$ for $\mu=0.5$ and $1.4\times10^{-6}$ for $\mu=0.7$,
+against $8.0\times10^{-6}$ and $9.4\times10^{-5}$ for L1-2 with 256
+points and $2.0\times10^{-4}$ and $2.1\times10^{-3}$ for L1 with 256
+points. Table~\ref{tab:pde2d} and Figure~\ref{fig:pde2d} give the
+trainings.
+
+\input{tab_pde2d.tex}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_pde2d.png}
+\caption{Two-dimensional time-fractional diffusion: (a) median maximum
+error against median time per Adam epoch; (b) median maximum error with
+interquartile range over 3 seeds. ML: M\"untz--Legendre matrix at the 24
+zeros of $L_{24}$; L1, L1-2: operational matrices on graded meshes with
+$K$ points.}
+\label{fig:pde2d}
+\end{figure}
+
+Two conclusions. First, on this example ML\,24 does \emph{not} beat the
+best finite-difference baseline on accuracy: L1-2 with 256 points is the
+most accurate method at both orders ($7.1\times10^{-4}$ against
+$1.1\times10^{-3}$ for $\mu=0.5$; $5.3\times10^{-4}$ against
+$7.6\times10^{-4}$ for $\mu=0.7$), and ML\,24 is within a factor $1.6$
+and $1.4$ of it, as the operator errors above predict for $\mu=0.5$.
+ML\,24 still beats L1 with 256 points by a factor $3.6$ at $\mu=0.7$ and
+is within a factor $1.2$ of it at $\mu=0.5$, and beats L1 with 48 points by a factor $28$ at
+$\mu=0.7$. Second, the cost claim holds quantitatively: per Adam epoch,
+L1 and L1-2 with 256 points use $36\,864$ network evaluations against
+$3\,600$ for ML\,24 ($10.24$ times more), and their time-matrix
+application costs $9\,437\,184$ flops against $90\,000$ in dense form
+($104.9$ times more; $57.1$ times more counting only the nonzeros of the
+triangular matrices). The measured wall time per Adam epoch is smaller
+than the evaluation ratio, about $3.5$ times ML\,24 in the window where
+all methods ran concurrently, because larger batches vectorise better;
+absolute timings on the shared CPU used here varied by up to a factor
+$6$ between runs of identical cost, so the exact evaluation and flop
+ratios are the reliable cost statement. The trained loss is not
+comparable across methods (about $10^{-4}$ for ML\,24 against $10^{-1}$
+for L1-2 at $\mu=0.5$) because it is dominated by the first time rows,
+where the finite-difference operators are wrong by $O(1)$--$O(10)$; a
+larger loss does not mean a worse solution here. In short, in two space
+dimensions the M\"untz--Legendre PINN matches the best baseline at a
+tenth of the network evaluations, rather than beating it.
+
+\subsection{Identification of the order}
+We take 100 observations of $E_\mu(-t^\mu)$ on a uniform grid of $(0,1]$, with multiplicative Gaussian noise of relative level $0$, $1\%$ or $5\%$. Table~\ref{tab:ident} reports the relative error of $\hat\mu$. Without noise ML\,24 recovers $\mu$ with a relative error near $10^{-4}$, 60--70 times smaller than L1; at $1\%$ noise it is the most accurate method; at $5\%$ all methods are limited by the noise. L1-2, although excellent in the forward problems, is biased for identification ($\hat\mu\approx0.55$ for $\mu=0.5$). A plausible explanation is that its graded mesh places many residual points near $t=0$, where its truncation error is largest, so that the residual term of $J$ favours a wrong order; we have not investigated this further.
+
+\input{tab_ident.tex}
+
+\section{Discussion and limitations}\label{sec:discussion}
+
+\emph{What the operator does and does not improve.} The M\"untz--Legendre matrix removes the discretisation error of the fractional derivative almost entirely; what remains is the optimisation error of the network. Where a good finite-difference scheme also reaches that floor, as L1-2 with 512 points does on the smooth-coefficient ODEs, the gain is in the number of nodes and in cost rather than in accuracy. The gains in accuracy appear where the floor is not reached by the schemes: small orders, singular data, the diffusion problem, and identification. In two space dimensions (Section~\ref{sec:pde2d}) the gain is in cost rather than accuracy: ML\,24 matches the best baseline at a tenth of the network evaluations.
+
+\emph{Exponents.} The method requires the singular powers of the solution. For equations with analytic data they are those of \eqref{eq:exponents}; powers carried by the data (here $t^{1/3}$) must be added to $B$. Without them the operator is no better than its polynomial counterpart.
+
+\emph{Nodes and conditioning.} The choice of nodes is not a detail, and it
+is not rank deficiency: on the same space, least squares on $48$ Gauss
+nodes matches square collocation at the zeros of $L_{24}$ (median maximum
+error $2.8\times10^{-4}$ in both cases on the diffusion problem at
+$\mu=0.7$), while square collocation on graded nodes fails completely
+($2.9\times10^{-1}$) because $\Lambda_N$ explodes to $1.7\times10^{15}$
+and the double-precision operator ceases to be exact on $\Lambda_{24}$.
+Least squares on graded nodes sits in between, and its accuracy depends
+strongly on the exponent selection ($2.3\times10^{-3}$ with the spacing
+rule, $3.1\times10^{-2}$ without it, over 10 seeds). The growth of
+$\Lambda_N$ with $N$ limits the useful size of the space, and its growth
+with the grading of the nodes limits the useful choice of nodes: Gauss
+nodes are not merely convenient, they are what keeps $\Lambda_N$ at
+$10^{6}$ rather than $10^{15}$.
+
+\emph{Cost.} The matrix is built once per order in 1--6 seconds. Its application costs $O(N^2)$ per evaluation, independent of the network; our timings are on a CPU with small networks and should be repeated on a GPU. In two space dimensions the measured ratios against L1/L1-2 with $256$ points are $10.24$ in network evaluations and $104.9$ in dense time-matrix flops per epoch (Section~\ref{sec:pde2d}).
+
+\emph{Scope.} We considered one and two space dimensions, with Chebyshev matrices in space and the fractional operator in time. Space-fractional operators, higher dimensions, and fractional orders varying in space or time are natural extensions, as is a differentiable dependence of $\M_N$ on $\mu$ for gradient-based identification.
+
+\section{Conclusion}\label{sec:conclusion}
+We have shown that the fractional derivative in a PINN can be computed exactly on the M\"untz space adapted to the equation, by a fixed matrix built in the M\"untz--Legendre basis at the zeros of $L_N$. The construction comes with an exactness theorem, a Gauss-type quadrature property and an error bound whose constant, the norm of the matrix, governs the choice of its size. We prove a crude bound on that constant, an exact $L^2$ distance formula for the kept space, a Jackson-type truncation rate for the full exponent set and a Bernstein rate for the solution part, and we show numerically that the product $(1+\Lambda_N)E_N(u)$ decays spectrally; a sharp bound on $\Lambda_N$ and a proved joint sup-norm rate for the kept space remain open (Section~\ref{sec:theory}). In 687 trainings and 126 identification searches the resulting PINN matched or improved on finite-difference fractional PINNs with up to 21 times more points, extended to $1<\mu<2$, solved a time-fractional diffusion equation twice as accurately at about a sixth of the cost per epoch, matched the best baseline in two space dimensions at a tenth of the network evaluations, and identified the fractional order 60--70 times more accurately without noise. Square collocation on graded nodes fails where the same collocation at the zeros of $L_N$ succeeds, so the nodes, not the oversampling, are what matter (Remark~\ref{rem:nodes}).
+
+\section*{Data and code availability}\label{sec:data}
+The Python code (operators, PINNs, L1 and L1-2 baselines, campaign scripts) and the per-run results of all trainings are publicly available in the public code repository at [PUBLIC DEPOSIT URL --- to be inserted once the deposit is live].
+
+\section*{Funding}
+This research received no specific grant from any funding agency in the public, commercial or not-for-profit sectors.
+
+\appendix
+\section{Approaches tested and not retained}\label{app:discarded}
+Table~\ref{tab:discarded} lists the variants we tried before arriving at the method of Section~\ref{sec:operator}, with the outcome that led us to drop them. Results marked ``3 seeds'' come from preliminary runs with three random initialisations.
+
+\begin{table}[h]
+\centering\small
+\caption{Variants tested and discarded.}\label{tab:discarded}
+\begin{tabular}{p{4.4cm}p{5.2cm}p{4.4cm}}
+\toprule
+Variant & Outcome & Reason \\
+\midrule
+Polynomial Jacobi basis on Chebyshev nodes & exact for smooth $u$ ($10^{-15}$ at $N=12$); error $\approx0.1$ on $E_\mu(-t^\mu)$ & cannot represent $t^\mu$\\
+Jacobi basis enriched by $(1+x)^\mu P_k^{(0,\mu)}$ & $2\times10^{-10}$ at $\mu=0.5$; algebraic convergence at $\mu=0.3,0.7$; $\operatorname{cond}V$ up to $10^{19}$ & misses $t^{2\mu},t^{3\mu},\dots$; ill-conditioned\\
+Monomial M\"untz basis, least squares on $2N$ graded nodes & ODEs at the optimisation floor; diffusion at $\mu=0.7$ fails for 2 of 3 seeds for the no-spacing-rule variant on seeds $0$--$2$ (with the spacing rule it does not fail) & node placement, not rank deficiency (Remark~\ref{rem:nodes})\\
+Same, residual rows scaled by their norm & stable, $3$--$5\times10^{-3}$ (3 seeds) & treats the symptom; worse than L1 with 1024 points\\
+Same, milder grading ($r=1.2$, $1$) & $6\times10^{-2}$, $2\times10^{-1}$ (3 seeds) & worse\\
+M\"untz--Legendre with row scaling & $5\times10^{-4}$--$1.5\times10^{-3}$ (3 seeds) & unnecessary; slightly worse\\
+M\"untz--Legendre with $N=32$ ($\mu=0.7$) & $1.5$--$9.1\times10^{-4}$ vs $1.9$--$3.5\times10^{-4}$ at $N=24$ (3 seeds) & larger $\Lambda_N$\\
+L1-2 with grading $(3-\mu)/\mu$ & operator errors up to $10^{2}$ for $\mu\le0.5$ & rounding at first steps near $10^{-15}$\\
+L1 with 2048 points (ODE), 1024 points (PDE) & ODE $1.4$--$4.5\times10^{-4}$; PDE $4.8\times10^{-4}$, $7.3\times10^{-4}$ at 12.5--18.9 ms/epoch (3 seeds) & dropped from the 10-seed campaign for cost\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Settings for reproduction}\label{app:settings}
+Network: three hidden layers of 32 units, $\tanh$, double precision, PyTorch default initialisation with seeds $0$--$9$. ODE training: Adam, 10\,000 epochs, learning rate $10^{-3}\to10^{-5}$ (exponential), then 3 L-BFGS rounds (500 iterations, history 50, strong Wolfe). PDE training: Adam 6\,000 epochs, 2 L-BFGS rounds. Identification: 3\,000 Adam epochs, 300 L-BFGS iterations per evaluation of $J$, fixed seed 0, bounded Brent search on $[0.2,0.95]$ with tolerance $10^{-3}$; noise draws with seeds $0$--$9$. M\"untz--Legendre construction: 150 digits (mpmath), zeros located on a 6\,000-point logarithmic grid of $(10^{-30},1)$ and refined by the Illinois method. Exponent spacing rule $\delta=0.1$.
+
+\begin{thebibliography}{99}
+
+\bibitem{Askey1975} R. Askey, \emph{Orthogonal Polynomials and Special Functions}, SIAM, Philadelphia, 1975. doi:10.1137/1.9781611970470.
+
+\bibitem{Borwein1994} P. Borwein, T. Erd\'elyi, J. Zhang, M\"untz systems and orthogonal M\"untz--Legendre polynomials, \emph{Trans. Amer. Math. Soc.} \textbf{342} (1994), 523--542. doi:10.2307/2154639.
+
+\bibitem{BorweinErdelyi1995} P. Borwein, T. Erd\'elyi, \emph{Polynomials and Polynomial Inequalities}, Graduate Texts in Mathematics 161, Springer, New York, 1995. doi:10.1007/978-1-4612-0793-1.
+
+\bibitem{Chen2016} S. Chen, J. Shen, L.-L. Wang, Generalized Jacobi functions and their applications to fractional differential equations, \emph{Math. Comp.} \textbf{85} (2016), 1603--1638. doi:10.1090/mcom3035.
+
+\bibitem{Diethelm2010} K. Diethelm, \emph{The Analysis of Fractional Differential Equations}, Lecture Notes in Mathematics 2004, Springer, Berlin, 2010. doi:10.1007/978-3-642-14574-2.
+
+\bibitem{Gao2014} G.-H. Gao, Z.-Z. Sun, H.-W. Zhang, A new fractional numerical differentiation formula to approximate the Caputo fractional derivative and its applications, \emph{J. Comput. Phys.} \textbf{259} (2014), 33--50. doi:10.1016/j.jcp.2013.11.017.
+
+\bibitem{Hou2018} D. Hou, M. T. Hasan, C. Xu, M\"untz spectral methods for the time-fractional diffusion equation, \emph{Comput. Methods Appl. Math.} \textbf{18} (2018), 43--62. doi:10.1515/cmam-2017-0027.
+
+\bibitem{Huang2025} Y. Huang, H. Liu, Y. Zhao, M. Fei, Chebyshev spectral approximation-based physics-informed neural network for solving higher-order nonlinear differential equations, \emph{Eng. Comput.} \textbf{41} (2025), 1191--1210. doi:10.1007/s00366-024-02073-0.
+
+\bibitem{Karniadakis2021} G. E. Karniadakis, I. G. Kevrekidis, L. Lu, P. Perdikaris, S. Wang, L. Yang, Physics-informed machine learning, \emph{Nat. Rev. Phys.} \textbf{3} (2021), 422--440. doi:10.1038/s42254-021-00314-5.
+
+\bibitem{Kingma2014} D. P. Kingma, J. Ba, Adam: a method for stochastic optimization, ICLR 2015; arXiv:1412.6980.
+
+\bibitem{Lin2007} Y. Lin, C. Xu, Finite difference/spectral approximations for the time-fractional diffusion equation, \emph{J. Comput. Phys.} \textbf{225} (2007), 1533--1552. doi:10.1016/j.jcp.2007.02.001.
+
+\bibitem{LiuNocedal1989} D. C. Liu, J. Nocedal, On the limited memory BFGS method for large scale optimization, \emph{Math. Program.} \textbf{45} (1989), 503--528. doi:10.1007/BF01589116.
+
+\bibitem{Lubich1985} Ch. Lubich, Fractional linear multistep methods for Abel--Volterra integral equations of the second kind, \emph{Math. Comp.} \textbf{45} (1985), 463--469. doi:10.1090/S0025-5718-1985-0804935-7.
+
+\bibitem{Milovanovic1999} G. V. Milovanovi\'c, M\"untz orthogonal polynomials and their numerical evaluation, in: \emph{Applications and Computation of Orthogonal Polynomials}, Birkh\"auser, Basel, 1999, 179--194. doi:10.1007/978-3-0348-8685-7\_13.
+
+\bibitem{NjionouFracDiscrete} P. Njionou Sadjang, S. Mboutngam, B. Ngompe Nkouankam Elvis, Fractional Charlier, Meixner, Krawtchouk and Hahn functions: index laws, fractional differences of discrete distributions, and product formulas, to be submitted.
+
+\bibitem{NjionouFracQ} P. Njionou Sadjang, S. Mboutngam, B. Ngompe Nkouankam Elvis, Fractional $q$-Hahn-class functions: Rodrigues formula, duality and orthogonality with complex orders, in preparation.
+
+\bibitem{Pang2019} G. Pang, L. Lu, G. E. Karniadakis, fPINNs: fractional physics-informed neural networks, \emph{SIAM J. Sci. Comput.} \textbf{41} (2019), A2603--A2626. doi:10.1137/18M1229845.
+
+\bibitem{Raissi2019} M. Raissi, P. Perdikaris, G. E. Karniadakis, Physics-informed neural networks: a deep learning framework for solving forward and inverse problems involving nonlinear partial differential equations, \emph{J. Comput. Phys.} \textbf{378} (2019), 686--707. doi:10.1016/j.jcp.2018.10.045.
+
+\bibitem{ShenWang2016} J. Shen, Y. Wang, M\"untz--Galerkin methods and applications to mixed Dirichlet--Neumann boundary value problems, \emph{SIAM J. Sci. Comput.} \textbf{38} (2016), A2357--A2381. doi:10.1137/15M1052391.
+
+\bibitem{Stynes2017} M. Stynes, E. O'Riordan, J. L. Gracia, Error analysis of a finite difference method on graded meshes for a time-fractional diffusion equation, \emph{SIAM J. Numer. Anal.} \textbf{55} (2017), 1057--1079. doi:10.1137/16M1082329.
+
+\bibitem{Taheri2024} T. Taheri, A. Afzal Aghaei, K. Parand, Accelerating fractional PINNs using operational matrices of derivative, arXiv:2401.14081 (2024).
+
+\bibitem{Trefethen2000} L. N. Trefethen, \emph{Spectral Methods in MATLAB}, SIAM, Philadelphia, 2000. doi:10.1137/1.9780898719598.
+
+\bibitem{Trefethen2013} L. N. Trefethen, \emph{Approximation Theory and Approximation Practice}, SIAM, Philadelphia, 2013. doi:10.1137/1.9781611975949.
+
+\bibitem{Zayernouri2013} M. Zayernouri, G. E. Karniadakis, Fractional Sturm--Liouville eigen-problems: theory and numerical approximation, \emph{J. Comput. Phys.} \textbf{252} (2013), 495--517. doi:10.1016/j.jcp.2013.06.031.
+
+\end{thebibliography}
+\end{document}

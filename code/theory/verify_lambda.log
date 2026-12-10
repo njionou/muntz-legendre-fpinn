@@ -1,0 +1,72 @@
+== check Caputo power formula (1) by direct quadrature, 30 dps ==
+  mu=0.7 lam=2.3 t=0.4: direct=0.43327681626 formula=0.43327681629 rel.diff=7.0e-11
+  mu=0.5 lam=1.5 t=0.9: direct=1.19640634936 formula=1.19640634936 rel.diff=8.99e-18
+  mu=1.5 lam=3.7 t=0.6: direct=2.06924529058 formula=2.06924529058 rel.diff=1.25e-17
+  mu=0.3 lam=0.3 t=0.2: direct=0.897470696267 formula=0.897470696306 rel.diff=4.4e-11
+== check Gamma-ratio monotonicity + Gautschi on grids, 50 dps ==
+  min increment of Gamma(x+1)/Gamma(x+1-mu) over grid: 0.0 (>=0 required)
+  min (Gautschi ratio - 1) over grid: -0.114 (>=0 required)
+== check D^mu E_mu(-t^mu) = -E_mu(-t^mu) by mpmath series, 50 dps ==
+  mu=0.3 t=0.1: E=0.6320805779 D^mu E + E = 0.0
+  mu=0.3 t=0.5: E=0.5104438286 D^mu E + E = 0.0
+  mu=0.3 t=1.0: E=0.4565944083 D^mu E + E = 0.0
+  mu=0.7 t=0.1: E=0.809159041 D^mu E + E = 0.0
+  mu=0.7 t=0.5: E=0.5458267291 D^mu E + E = 0.0
+  mu=0.7 t=1.0: E=0.3996119781 D^mu E + E = 0.0
+  mu=1.5 t=0.1: E=0.9763777424 D^mu E + E = 0.0
+  mu=1.5 t=0.5: E=0.7540488039 D^mu E + E = 0.0
+  mu=1.5 t=1.0: E=0.3966293653 D^mu E + E = 0.0
+resuming: 45 (mu,N) already done
+== reproduce published Lambda_24 with original ml_matrix (dps=150) ==
+  mu=0.3: reproduced Lambda_24=2.27871e+06 published=2.3e+06 ratio=0.991 build=12.9s
+  mu=0.5: reproduced Lambda_24=9658.34 published=9700 ratio=0.996 build=7.6s
+  mu=0.7: reproduced Lambda_24=1.70994e+06 published=1.7e+06 ratio=1.006 build=15.5s
+  mu=0.707107: reproduced Lambda_24=3.19578e+06 published=3.2e+06 ratio=0.999 build=12.0s
+  mu=1.5: reproduced Lambda_24=3.12297e+07 published=3.1e+07 ratio=1.007 build=5.1s
+== sweep Lambda_N ==
+  mu=0.3 N= 4 (already done, skipped)
+  mu=0.3 N= 8 (already done, skipped)
+  mu=0.3 N=12 (already done, skipped)
+  mu=0.3 N=16 (already done, skipped)
+  mu=0.3 N=20 (already done, skipped)
+  mu=0.3 N=24 (already done, skipped)
+  mu=0.3 N=28 (already done, skipped)
+  mu=0.3 N=32 (already done, skipped)
+  mu=0.3 N=40 (already done, skipped)
+  mu=0.5 N= 4 (already done, skipped)
+  mu=0.5 N= 8 (already done, skipped)
+  mu=0.5 N=12 (already done, skipped)
+  mu=0.5 N=16 (already done, skipped)
+  mu=0.5 N=20 (already done, skipped)
+  mu=0.5 N=24 (already done, skipped)
+  mu=0.5 N=28 (already done, skipped)
+  mu=0.5 N=32 (already done, skipped)
+  mu=0.5 N=40 (already done, skipped)
+  mu=0.7 N= 4 (already done, skipped)
+  mu=0.7 N= 8 (already done, skipped)
+  mu=0.7 N=12 (already done, skipped)
+  mu=0.7 N=16 (already done, skipped)
+  mu=0.7 N=20 (already done, skipped)
+  mu=0.7 N=24 (already done, skipped)
+  mu=0.7 N=28 (already done, skipped)
+  mu=0.7 N=32 (already done, skipped)
+  mu=0.7 N=40 (already done, skipped)
+  mu=0.707107 N= 4 (already done, skipped)
+  mu=0.707107 N= 8 (already done, skipped)
+  mu=0.707107 N=12 (already done, skipped)
+  mu=0.707107 N=16 (already done, skipped)
+  mu=0.707107 N=20 (already done, skipped)
+  mu=0.707107 N=24 (already done, skipped)
+  mu=0.707107 N=28 (already done, skipped)
+  mu=0.707107 N=32 (already done, skipped)
+  mu=0.707107 N=40 (already done, skipped)
+  mu=1.5 N= 4 (already done, skipped)
+  mu=1.5 N= 8 (already done, skipped)
+  mu=1.5 N=12 (already done, skipped)
+  mu=1.5 N=16 (already done, skipped)
+  mu=1.5 N=20 (already done, skipped)
+  mu=1.5 N=24 (already done, skipped)
+  mu=1.5 N=28 (already done, skipped)
+  mu=1.5 N=32 (already done, skipped)
+  mu=1.5 N=40 (already done, skipped)
+total 54.3s; wrote lambda_N.json

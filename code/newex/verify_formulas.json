@@ -1,0 +1,42 @@
+{
+  "sympy_mu0.5": {
+    "symbolic_diff_is_zero": true,
+    "numeric_abs_diff_at_spots": [
+      0.0,
+      0.0
+    ]
+  },
+  "quad_mu0.5_t0.2": {
+    "caputo_by_quadrature": -1.2536227732667935,
+    "minus_a_E": -1.2536227732667935,
+    "abs_diff": 1.380855068668804e-16
+  },
+  "quad_mu0.5_t0.6": {
+    "caputo_by_quadrature": -0.7268177209496798,
+    "minus_a_E": -0.7268177209496798,
+    "abs_diff": 4.158724071815052e-17
+  },
+  "sympy_mu0.7": {
+    "symbolic_diff_is_zero": true,
+    "numeric_abs_diff_at_spots": [
+      0.0,
+      0.0
+    ]
+  },
+  "quad_mu0.7_t0.2": {
+    "caputo_by_quadrature": -1.1627574744152418,
+    "minus_a_E": -1.1627574744152418,
+    "abs_diff": 2.9046790989312554e-17
+  },
+  "quad_mu0.7_t0.6": {
+    "caputo_by_quadrature": -0.506341381941493,
+    "minus_a_E": -0.5063413819414931,
+    "abs_diff": 5.834805109284476e-17
+  },
+  "ML_exactness_mu0.5": {
+    "max_err_over_basis": 1.8023169762182434e-13
+  },
+  "ML_exactness_mu0.7": {
+    "max_err_over_basis": 3.847586625119106e-11
+  }
+}

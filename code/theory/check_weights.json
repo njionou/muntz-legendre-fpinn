@@ -1,0 +1,112 @@
+[
+ {
+  "mu": 0.3,
+  "N": 8,
+  "min_weight": 0.00041479294794994606,
+  "sum_weight": 1.0,
+  "sum_abs_weight": 1.0,
+  "max_rowsum": 1.0,
+  "row0_rowsum": 1.0,
+  "max_other_rowsum": 0.7933119715634914,
+  "r1": 1.672267161846105e-83
+ },
+ {
+  "mu": 0.3,
+  "N": 24,
+  "min_weight": 1.8745520368765475e-08,
+  "sum_weight": 1.0,
+  "sum_abs_weight": 1.0,
+  "max_rowsum": 1.0,
+  "row0_rowsum": 1.0,
+  "max_other_rowsum": 0.8092564252833895,
+  "r1": 2.4019721238596407e-81
+ },
+ {
+  "mu": 0.5,
+  "N": 8,
+  "min_weight": 0.006590382884497598,
+  "sum_weight": 1.0,
+  "sum_abs_weight": 1.0,
+  "max_rowsum": 1.0,
+  "row0_rowsum": 1.0,
+  "max_other_rowsum": 0.9419323126664086,
+  "r1": 6.929710170266346e-84
+ },
+ {
+  "mu": 0.5,
+  "N": 24,
+  "min_weight": 0.00011517301504794584,
+  "sum_weight": 1.0,
+  "sum_abs_weight": 1.0,
+  "max_rowsum": 1.0,
+  "row0_rowsum": 1.0,
+  "max_other_rowsum": 0.9402092079120559,
+  "r1": 7.510386945448009e-83
+ },
+ {
+  "mu": 0.7,
+  "N": 8,
+  "min_weight": 0.003934029129160436,
+  "sum_weight": 1.0,
+  "sum_abs_weight": 1.0,
+  "max_rowsum": 1.0,
+  "row0_rowsum": 1.0,
+  "max_other_rowsum": 0.8673636615826469,
+  "r1": 8.939059435669074e-84
+ },
+ {
+  "mu": 0.7,
+  "N": 24,
+  "min_weight": 4.9802848302468515e-06,
+  "sum_weight": 1.0,
+  "sum_abs_weight": 1.0,
+  "max_rowsum": 1.0,
+  "row0_rowsum": 1.0,
+  "max_other_rowsum": 0.8543749589423857,
+  "r1": 2.0694770697345584e-82
+ },
+ {
+  "mu": 0.7071067811865475,
+  "N": 8,
+  "min_weight": 0.004018489386495399,
+  "sum_weight": 1.0,
+  "sum_abs_weight": 1.0,
+  "max_rowsum": 1.0,
+  "row0_rowsum": 1.0,
+  "max_other_rowsum": 0.8678795229604352,
+  "r1": 8.753665058861069e-84
+ },
+ {
+  "mu": 0.7071067811865475,
+  "N": 24,
+  "min_weight": 2.960997495113549e-06,
+  "sum_weight": 1.0,
+  "sum_abs_weight": 1.0,
+  "max_rowsum": 1.0,
+  "row0_rowsum": 1.0,
+  "max_other_rowsum": 0.8572622469834932,
+  "r1": 2.0932388539380587e-82
+ },
+ {
+  "mu": 1.5,
+  "N": 8,
+  "min_weight": 0.017119496870932442,
+  "sum_weight": 1.0,
+  "sum_abs_weight": 1.0,
+  "max_rowsum": 1.0,
+  "row0_rowsum": 1.0,
+  "max_other_rowsum": 0.9512374741492858,
+  "r1": 6.9228585142518015e-84
+ },
+ {
+  "mu": 1.5,
+  "N": 24,
+  "min_weight": 0.0003936025703446314,
+  "sum_weight": 1.0,
+  "sum_abs_weight": 1.0,
+  "max_rowsum": 1.0,
+  "row0_rowsum": 1.0,
+  "max_other_rowsum": 0.9419400225271494,
+  "r1": 5.17589237616011e-83
+ }
+]

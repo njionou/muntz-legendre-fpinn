@@ -1,0 +1,81 @@
+% Fragment for the paper: new subsection to insert in Section 5 after
+% \subsection{Time-fractional diffusion} (\label{sec:pde}); it becomes the
+% new 5.5 and the Identification subsection moves to 5.6. Requires the
+% paper's macros (\D, \M) and packages (already in the preamble).
+% Files to copy into paper_draft/ alongside this fragment: tab_pde2d.tex,
+% fig_pde2d.png (both in ~/workspace/paper-muntz-fpinn/work/newex/).
+
+\subsection{Two-dimensional time-fractional diffusion}\label{sec:pde2d}
+As a harder test of the cost claim, we consider the two-dimensional
+time-fractional diffusion equation
+\[
+\D u=u_{xx}+u_{yy}\quad\text{on }(0,1)^2\times(0,1],\qquad
+u(x,y,0)=\sin\pi x\sin\pi y,\qquad u=0\ \text{on }\partial(0,1)^2,
+\]
+whose exact solution is $u(x,y,t)=E_\mu(-2\pi^2t^\mu)\sin\pi x\sin\pi y$,
+since $\D E_\mu(-at^\mu)=-aE_\mu(-at^\mu)$. The trial function is
+$U=\sin\pi x\sin\pi y+x(1-x)y(1-y)\,t^\mu g_\theta(x,y,t,t^\mu)$, which
+satisfies the initial and all four boundary conditions exactly; the
+residual $\M_N\mathbf U-\mathbf U_{xx}-\mathbf U_{yy}$ is formed by matrix
+products along each axis of the tensor grid, and the loss is the mean
+squared residual over the interior points and the time rows $1:$ (the
+$t=0$ row is excluded, as in Section~\ref{sec:pde}). Everything else
+follows Section~\ref{sec:pde}: the same network ($3\times32$ tanh, here
+with the four inputs $x,y,t,t^\mu$), the same optimiser (6\,000 Adam
+epochs, two L-BFGS rounds), three seeds, and the maximum error measured
+on a $51\times51\times51$ uniform grid. The spatial grid is
+$12\times12$ Chebyshev--Gauss--Lobatto points: the spatial factor is a
+single Fourier mode, already resolved to $3.0\times10^{-6}$ by the
+Chebyshev second-derivative matrix at $n_x=12$ (against $6.9\times10^{-11}$
+at $n_x=16$), far below the optimisation error, and the cost ratios below
+do not depend on $n_x$.
+
+The two-dimensional solution is harder for every operator, not only in
+cost: its time factor decays with rate $2\pi^2$ rather than $\pi^2$, so
+its initial layer is steeper and its M\"untz coefficients
+$(-2\pi^2)^k/\Gamma(\mu k+1)$ decay more slowly. On the exact time factor,
+over the nodes with $t\ge0.1$, the ML matrix with $N=24$ has error
+$2.5\times10^{-4}$ for $\mu=0.5$ and $1.4\times10^{-6}$ for $\mu=0.7$,
+against $8.0\times10^{-6}$ and $9.4\times10^{-5}$ for L1-2 with 256
+points and $2.0\times10^{-4}$ and $2.1\times10^{-3}$ for L1 with 256
+points. Table~\ref{tab:pde2d} and Figure~\ref{fig:pde2d} give the
+trainings.
+
+\input{tab_pde2d.tex}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_pde2d.png}
+\caption{Two-dimensional time-fractional diffusion: (a) median maximum
+error against median time per Adam epoch; (b) median maximum error with
+interquartile range over 3 seeds. ML: M\"untz--Legendre matrix at the 24
+zeros of $L_{24}$; L1, L1-2: operational matrices on graded meshes with
+$K$ points.}
+\label{fig:pde2d}
+\end{figure}
+
+Two conclusions. First, on this example ML\,24 does \emph{not} beat the
+best finite-difference baseline on accuracy: L1-2 with 256 points is the
+most accurate method at both orders ($7.1\times10^{-4}$ against
+$1.1\times10^{-3}$ for $\mu=0.5$; $5.3\times10^{-4}$ against
+$7.6\times10^{-4}$ for $\mu=0.7$), and ML\,24 is within a factor $1.6$
+and $1.4$ of it, as the operator errors above predict for $\mu=0.5$.
+ML\,24 still beats L1 with 256 points by a factor $3.6$ at $\mu=0.7$ and
+ties it at $\mu=0.5$, and beats L1 with 48 points by a factor $28$ at
+$\mu=0.7$. Second, the cost claim holds quantitatively: per Adam epoch,
+L1 and L1-2 with 256 points use $36\,864$ network evaluations against
+$3\,600$ for ML\,24 ($10.24$ times more), and their time-matrix
+application costs $9\,437\,184$ flops against $90\,000$ in dense form
+($104.9$ times more; $57.1$ times more counting only the nonzeros of the
+triangular matrices). The measured wall time per Adam epoch is smaller
+than the evaluation ratio, about $3.5$ times ML\,24 in the window where
+all methods ran concurrently, because larger batches vectorise better;
+absolute timings on the shared CPU used here varied by up to a factor
+$6$ between runs of identical cost, so the exact evaluation and flop
+ratios are the reliable cost statement. The trained loss is not
+comparable across methods (about $10^{-4}$ for ML\,24 against $10^{-1}$
+for L1-2 at $\mu=0.5$) because it is dominated by the first time rows,
+where the finite-difference operators are wrong by $O(1)$--$O(10)$; a
+larger loss does not mean a worse solution here. In short, in two space
+dimensions the M\"untz--Legendre PINN matches the best baseline at a
+tenth of the network evaluations, rather than beating it.

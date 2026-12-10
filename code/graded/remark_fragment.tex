@@ -1,0 +1,66 @@
+% ---------------------------------------------------------------------------
+% Replacement for Remark 4.7 (rem:nodes) and a paragraph for Section 6
+% (Discussion, "Nodes and conditioning"), from the graded-nodes experiment
+% in ~/workspace/paper-muntz-fpinn/work/graded/ (GRADED_REPORT.md).
+% All numbers are from that experiment: mu = 0.7, N = 24, 10 seeds for the
+% decisive cells, 3 seeds for the square-graded variants.
+% ---------------------------------------------------------------------------
+
+\begin{remark}[Choice of nodes]\label{rem:nodes}
+By Remark~\ref{rem:basis}, operators on the same space differ only through
+their nodes and, for least-squares variants, through the oversampling. On the
+time-fractional diffusion test of Section~\ref{sec:pde} ($\mu=0.7$, $N=24$),
+we tested the $2\times2$ design of square versus least-squares collocation
+against Gauss versus graded nodes, on the same space $\Lambda_{24}$. Square
+collocation at the $24$ graded nodes
+$t_k=((1-\cos(\pi k/24))/2)^{1/\mu}$, $k=1,\dots,24$, fails catastrophically
+(median maximum error $2.9\times10^{-1}$ over 3 seeds, against
+$2.8\times10^{-4}$ at the zeros of $L_{24}$ over 10 seeds); the same holds
+for the graded mesh $t_k=(k/24)^{(2-\mu)/\mu}$ ($3.3\times10^{-1}$) and for
+the denominator-$23$ variant $t_k=((1-\cos(\pi k/23))/2)^{1/\mu}$,
+$k=0,\dots,23$ ($2.3\times10^{-1}$). The reason is the amplification
+constant: for square collocation on graded nodes,
+$\Lambda_N=1.7\times10^{15}$, against $1.7\times10^{6}$ at the zeros of
+$L_{24}$, so that in double precision the operator is not even exact on
+$\Lambda_{24}$ (error $6.3\times10^{-2}$) and Corollary~\ref{cor:sens} does
+separate the two node sets, in the opposite direction from what we had
+conjectured. Least squares on the $48$ graded nodes
+$t_k=((1-\cos(\pi k/47))/2)^{1/\mu}$ is worse than square Gauss collocation
+but not catastrophic, and its accuracy depends on the exponent selection:
+median maximum error $2.3\times10^{-3}$ over 10 seeds with the spacing rule
+of Remark~\ref{rem:gap} ($\Lambda_N=1.1\times10^{6}$), against
+$3.1\times10^{-2}$ without it ($\Lambda_N=4.6\times10^{6}$); the figure of
+$1.4\times10^{-2}$ with two of three trainings failing quoted in the
+previous version of this remark is the no-spacing-rule variant on seeds
+$0$--$2$ only. The decisive cell is least squares on the $48$ zeros of
+$L_{48}$: it has the same rank deficiency as the graded least-squares
+operators (rank $23$, kernel of dimension $26$, against rank $23$ and a
+one-dimensional kernel, the constants, for square collocation) and the
+same oversampling factor, yet it matches square Gauss collocation
+(median maximum error $2.8\times10^{-4}$ over 10 seeds,
+$\Lambda_N=3.9\times10^{5}$). Rank deficiency and oversampling therefore
+do not cause the failure on graded nodes; node placement does, and for
+square collocation it acts through $\Lambda_N$. What $\Lambda_N$ alone
+does not explain is the residual gap between the two graded
+least-squares variants and square Gauss collocation at comparable
+$\Lambda_N$; the distribution of the residual rows remains open.
+\end{remark}
+
+% --- Paragraph for Section 6, Discussion ("Nodes and conditioning") ---
+% Replace the existing paragraph beginning "The choice of nodes is not a
+% detail" with the following.
+
+\emph{Nodes and conditioning.} The choice of nodes is not a detail, and it
+is not rank deficiency: on the same space, least squares on $48$ Gauss
+nodes matches square collocation at the zeros of $L_{24}$ (median maximum
+error $2.8\times10^{-4}$ in both cases on the diffusion problem at
+$\mu=0.7$), while square collocation on graded nodes fails completely
+($2.9\times10^{-1}$) because $\Lambda_N$ explodes to $1.7\times10^{15}$
+and the double-precision operator ceases to be exact on $\Lambda_{24}$.
+Least squares on graded nodes sits in between, and its accuracy depends
+strongly on the exponent selection ($2.3\times10^{-3}$ with the spacing
+rule, $3.1\times10^{-2}$ without it, over 10 seeds). The growth of
+$\Lambda_N$ with $N$ limits the useful size of the space, and its growth
+with the grading of the nodes limits the useful choice of nodes: Gauss
+nodes are not merely convenient, they are what keeps $\Lambda_N$ at
+$10^{6}$ rather than $10^{15}$.

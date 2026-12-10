@@ -1,0 +1,14 @@
+\begin{table}[t]\centering\footnotesize
+\caption{Caputo ODEs: median over 10 seeds of the maximum error. For the singular problem the M\"untz--Legendre column uses $B=\{0,1/3\}$; with $B=\{0\}$ the medians are $7.4\times10^{-2}$ ($\mu=0.5$) and $3.8\times10^{-3}$ ($\mu=1/\sqrt2$). Median time per Adam epoch on the linear problems: ML\,24 0.49--0.51\,ms, L1 and L1-2 with 48 points 0.49--0.52\,ms, with 512 points 1.1\,ms.}\label{tab:ode}
+\begin{tabular}{llccccc}\toprule
+problem & $\mu$ & ML 24 & L1 48 & L1 512 & L1-2 48 & L1-2 512\\\midrule
+linear & 0.3 & $1.3\times10^{-4}$ & $8.0\times10^{-4}$ & $1.1\times10^{-3}$ & $6.4\times10^{-3}$ & $2.5\times10^{-4}$\\
+linear & 0.5 & $2.4\times10^{-4}$ & $1.6\times10^{-3}$ & $4.6\times10^{-4}$ & $3.3\times10^{-3}$ & $2.4\times10^{-4}$\\
+linear & 0.7 & $1.2\times10^{-4}$ & $2.8\times10^{-3}$ & $3.9\times10^{-4}$ & $1.3\times10^{-3}$ & $1.2\times10^{-4}$\\
+linear & $1/\sqrt2$ & $9.6\times10^{-5}$ & $2.8\times10^{-3}$ & $5.8\times10^{-4}$ & $1.4\times10^{-3}$ & $1.0\times10^{-4}$\\
+linear & 1.5 & $1.0\times10^{-5}$ & -- & -- & -- & --\\
+nonlinear & 0.5 & $1.9\times10^{-4}$ & $1.5\times10^{-3}$ & $4.4\times10^{-4}$ & $3.2\times10^{-3}$ & $2.6\times10^{-4}$\\
+nonlinear & 0.7 & $1.2\times10^{-4}$ & $2.5\times10^{-3}$ & $5.3\times10^{-4}$ & $1.3\times10^{-3}$ & $9.5\times10^{-5}$\\
+singular $t^{1/3}$ & 0.5 & $8.8\times10^{-5}$ & $5.3\times10^{-3}$ & $3.6\times10^{-4}$ & $1.7\times10^{-2}$ & $1.0\times10^{-3}$\\
+singular $t^{1/3}$ & $1/\sqrt2$ & $1.1\times10^{-4}$ & $4.2\times10^{-2}$ & $5.9\times10^{-3}$ & $4.0\times10^{-2}$ & $9.7\times10^{-4}$\\
+\bottomrule\end{tabular}\end{table}
