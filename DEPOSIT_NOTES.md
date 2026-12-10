@@ -6,14 +6,11 @@ is the GitHub-ready repository root and the source of the verification
 bundle `muntz-fpinn-v5-verification.zip` (2.6 MB, md5
 `13c678e91314f24f846aa207f39b1563`, `zip -T` OK, 127 files).
 
-## Licence — TBD before publishing
+## Licence — MIT (confirmed by the user on 2026-12-10)
 
-No licence file is included. `.zenodo.json` carries
-`"license": "other-open"` as an explicit placeholder, and `README.md`
-states the licence is to be confirmed. **Proposed: MIT.** The user must
-confirm a licence before the GitHub repo goes public and before the
-Zenodo release; once confirmed, add the licence file (e.g. `LICENSE`)
-and set the real licence id in `.zenodo.json`.
+`LICENSE` (MIT, Copyright (c) 2026 P. Njionou Sadjang and H. Donfack) is
+included. `.zenodo.json` carries `"license": "MIT"`, and `README.md`
+states MIT.
 
 ## Step 1 — GitHub (living repository)
 

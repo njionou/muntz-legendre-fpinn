@@ -126,6 +126,4 @@ reference to be added after submission) and this repository:
 
 ## Licence
 
-**To be confirmed by the authors before publishing (MIT proposed).**
-No licence file is included yet; do not treat this repository as
-licensed until one is added.
+MIT — see the `LICENSE` file.
