@@ -122,7 +122,8 @@ reference to be added after submission) and this repository:
 
 > P. Njionou Sadjang and H. Donfack, "Exact Müntz–Legendre operational
 > matrices for fractional physics-informed neural networks",
-> DOI: [to be added after the Zenodo archiving of the first release].
+> DOI: https://doi.org/10.5281/zenodo.25056035 (version v1.0; concept DOI
+> https://doi.org/10.5281/zenodo.25056034).
 
 ## Licence
 
