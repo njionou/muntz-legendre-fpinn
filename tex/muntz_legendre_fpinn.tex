@@ -34,7 +34,9 @@
 
 \begin{frontmatter}
 
-\title{Exact M\"untz--Legendre operational matrices for fractional physics-informed neural networks}
+\title{Exact M\"untz--Legendre operational matrices for fractional physics-informed neural networks\tnoteref{code}}
+
+\tnotetext[code]{Code and data: \url{https://doi.org/10.5281/zenodo.25056035}.}
 
 \author[aff1]{P.~Njionou Sadjang}
 \ead{pnjionou@yahoo.fr}
@@ -743,7 +745,7 @@ $10^{6}$ rather than $10^{15}$.
 We have shown that the fractional derivative in a PINN can be computed exactly on the M\"untz space adapted to the equation, by a fixed matrix built in the M\"untz--Legendre basis at the zeros of $L_N$. The construction comes with an exactness theorem, a Gauss-type quadrature property and an error bound whose constant, the norm of the matrix, governs the choice of its size. We prove a crude bound on that constant, an exact $L^2$ distance formula for the kept space, a Jackson-type truncation rate for the full exponent set and a Bernstein rate for the solution part, and we show numerically that the product $(1+\Lambda_N)E_N(u)$ decays spectrally; a sharp bound on $\Lambda_N$ and a proved joint sup-norm rate for the kept space remain open (Section~\ref{sec:theory}). In 687 trainings and 126 identification searches the resulting PINN matched or improved on finite-difference fractional PINNs with up to 21 times more points, extended to $1<\mu<2$, solved a time-fractional diffusion equation twice as accurately at about a sixth of the cost per epoch, matched the best baseline in two space dimensions at a tenth of the network evaluations, and identified the fractional order 60--70 times more accurately without noise. Square collocation on graded nodes fails where the same collocation at the zeros of $L_N$ succeeds, so the nodes, not the oversampling, are what matter (Remark~\ref{rem:nodes}).
 
 \section*{Data and code availability}\label{sec:data}
-The Python code (operators, PINNs, L1 and L1-2 baselines, campaign scripts) and the per-run results of all trainings are publicly available in the public code repository at [PUBLIC DEPOSIT URL --- to be inserted once the deposit is live].
+The Python code (operators, PINNs, L1 and L1-2 baselines, campaign scripts) and the per-run results of all trainings are publicly available in the public code repository at \url{https://doi.org/10.5281/zenodo.25056035}.
 
 \section*{Funding}
 This research received no specific grant from any funding agency in the public, commercial or not-for-profit sectors.
